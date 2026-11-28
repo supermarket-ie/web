@@ -68,6 +68,12 @@ export const CANONICAL_NAME_CORRECTIONS: ReadonlyArray<{ productId: string; from
     reason: 'brand_prefix_typo: brand Odlums confirmed by at least 2 offers (nameQualityIssues)', appliedAt: '2026-11-25' },
   { productId: 'cbf5da38-d93c-4b99-9678-c42fce5a59f1', from: 'Dr. Oekter White Chocolate Chunks 100g', to: 'Dr. Oetker White Chocolate Chunks 100g',
     reason: 'brand_prefix_typo: brand Dr. Oetker confirmed by at least 2 offers (nameQualityIssues)', appliedAt: '2026-11-25' },
+  { productId: "1aec5fb5-24dc-4c9e-a5ea-2b300d2d844a", from: "Brennans Be Good Seeded Bagels 6 Pack", to: "Brennans Be Good Seeded Bagels 6 Pack 270g",
+    reason: "pack_enrichment: canonical stated no pack; Tesco \"Brennans 6 Be Good Seeded Bagels 270g\", Dunnes \"Brennans 6 Seeded Bagels 270g\", SuperValu \"Brennans Be Good Seeded Bagels 6 Pack (270 g)\" all state 270g, brand agreed (evidence 8cd9b546-ba50-4147-9f6f-8df6416156ec)", appliedAt: "2026-11-28" },
+  { productId: "66bfc24c-474a-4909-a123-598060c730a7", from: "Dr. Oetker Bistro Speciale Pizza 2 Pack", to: "Dr. Oetker Bistro Speciale Pizza 2 Pack 250g",
+    reason: "pack_enrichment: canonical stated no pack; Tesco \"Dr Oetker Bistro Baguette Speciale 2X125g\", Dunnes \"Dr. Oetker Bistro Baguette Speciale 2 x 125g (250g)\", SuperValu \"Dr. Oetker Bistro Speciale Pizza 2 Pack (250 g)\" all state 250g, brand agreed (evidence 77cae52b-31aa-4b04-8abe-02216198b4c0)", appliedAt: "2026-11-28" },
+  { productId: "f7563f98-98c1-4f8a-bd6d-552cb3d45ec3", from: "Brennans Be Good Wholemeal Bagels 6 Pack", to: "Brennans Be Good Wholemeal Bagels 6 Pack 270g",
+    reason: "pack_enrichment: canonical stated no pack; Tesco \"Brennans 6 Be Good Wholemeal Bagels 270g\", Dunnes \"Brennans 6 Be Good Wholemeal Bagels 270g\", SuperValu \"Brennans Be Good Wholemeal Bagels 6 Pack (270 g)\" all state 270g, brand agreed (evidence 0c57f3f4-3193-430d-8f62-83844b05bb46)", appliedAt: "2026-11-28" },
 ];
 
 /** The corrected product's current name for a retired slug, or null. */
