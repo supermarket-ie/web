@@ -6,6 +6,28 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 2 December 2026 (evening) — Recovery reconciled; digest live; renewal budget made explicit + alerted; second daily renewal
+
+**Recovery outcome (collector `:22` renewal 10:42–12:20Z, then `:23` renewal + lapsed recovery 12:20–13:49Z):**
+- Renewal: 341 renewed; of the 134 expiring within 24 h, 131 renewed (3 held, now 6 days old).
+- Lapsed recovery: 322 selected (104 with fresh Dunnes AND SuperValu prices first), **309 accepted, 13 held**, then `no_eligible_products`.
+- Holds (18 across both runs, none retried today): 12 `unavailable_or_no_regular_price` (Tesco page shows no regular price); 6 identity (`ai_uncertain`, `candidate does not establish full exact canonical identity`, `measureExactnessFailed`). Re-selection after 20:30Z: exactly those 13 lapsed remain. Identity holds need mapping repair, not retries.
+- Fresh Tesco prices 910 → **1,219**; fully verified three-store products 276 → **334** (run-verified after-recovery, 13:45Z; owner confirmed both at 20:30Z).
+- Missed jobs all rerun and exited 0 (13:16–13:30Z): machine-pair-approvals (0 new: 781 Dunnes–Tesco and 710 SuperValu–Tesco already active; remainder held by identity rules), price-watchdog, check-alerts, agent-tasks, scrape-watchdog. The 29 Nov machine run is confirmed (36 approvals).
+- Unattended orchestration used: `~/smie-private/sv-tesco-pilot-20261117/recover-20261202.sh` (one-off).
+
+**CORRECTION (budget):** December renewal spend is **$1.28 of $20** (`apify_campaign_committed_usd('tesco-renewal-2026-12')`), not $18.81. The `spentUsd` field of `batch_done` is the ledger's REMAINING amount (`src/lib/tesco-apify-collection.ts`, `spentUsd = remainingUsd`). Measured settled cost ≈ $0.002 per request (650 requests today). Need at current coverage (1,219, renewed every 4–5 days): ≈ 8,000 requests ≈ $16/month; at 1,500–2,000 prices ≈ $20–33/month, so the $20 cap would stop renewals mid-month as coverage grows.
+
+**Where the $20 cap lives:** `scripts/tesco-apify-collect.ts` (`APIFY_BUDGET_USD`, default 20 for renewal) → passed as `p_cap` to `apify_reserve_budget`, which refuses (`budget_exhausted`) any reservation that would take committed spend (settled actual + outstanding reserved) over the cap for campaign `tesco-renewal-YYYY-MM`. Outer ceiling: the Apify ACCOUNT monthly usage limit (Apify console; $80 as of 15 Nov), across all campaigns.
+
+**This PR (no spending change):**
+- `infra/terraform/tesco-apify.tf`: `var.tesco_renewal_monthly_cap_usd` (default **20**, validation ≤ 300) passed explicitly as `APIFY_BUDGET_USD`. Raising to $300 = changing that default, **only after explicit owner approval** (prepared separately, not applied).
+- Alerts: SNS topic `smie-prod-tesco-alerts` (optional email via `var.tesco_alert_email`; recipient must confirm). Alarms: renewal spend ≥ 50% / ≥ 80% of the cap (metric `TescoRenewalCommittedUsd` from a new collector `budget_status` event); any `budget_exhausted` stop; > 25 prices still expiring within 24 h after a renewal run (`TescoExpiring24hAfterRenewal`). The existing `tesco-renewal-missed` alarm now notifies the topic (no alarm had an action before).
+- Second daily renewal `smie-prod-tesco-renewal-retry` at 15:40Z, identical input and caps. The 24 h per-URL exclusion means it only requests what the 03:40 run did not (failure, early stop); holds are not requested twice a day.
+- Collector `budget_status` event; pin `:23` → `:24` (register `:24` from this PR's image before `tofu apply`).
+
+**Egress after the digest (migration 20261203090000 applied by the owner via the ChatGPT Supabase route):** `current_pair_review_status_digest(true)` returns 200, 34 bytes, stable value `0dd3c576…`. Web tasks: about 87 full status downloads/hour (1.61 MB each, ≈ 140 MB/h) before 20:30Z; one per task at 20:30Z and none after (measurement window in the PR description).
+
 ## 2 December 2026 (later) — Supabase restored (Pro); recovery running; pair-review egress cut (migration 20261203090000 NOT applied)
 
 **API restored.** The owner upgraded the organisation to Pro. First clean API response at 10:40:34Z (five consecutive 200s, `current_pair_review_status_json` 200, site `/api/products` back to 200 from 500).
