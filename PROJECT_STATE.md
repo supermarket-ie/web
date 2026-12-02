@@ -6,6 +6,34 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 2 December 2026 (later) — Supabase restored (Pro); recovery running; pair-review egress cut (migration 20261203090000 NOT applied)
+
+**API restored.** The owner upgraded the organisation to Pro. First clean API response at 10:40:34Z (five consecutive 200s, `current_pair_review_status_json` 200, site `/api/products` back to 200 from 500).
+
+**Baseline at restore (10:41Z):** Tesco 910, SuperValu 2,225, Dunnes 1,623 fresh prices (7-day); 0 Dunnes/SuperValu prices under 24 h old.
+
+**Missed during the restriction (03:40–07:45Z):** Tesco renewal 03:40, Dunnes 05:10, SuperValu 05:20, machine-pair-approvals 06:30, price-watchdog + check-alerts 07:30, agent-tasks 07:35, scrape-watchdog 07:45.
+- Dunnes and SuperValu catch-ups (`aws ecs run-task smie-prod-scheduled:21`, `CRON_JOB=<job>`): the first attempts at 10:42Z both failed on a statement timeout in `select_store_products_for_refresh` (cold database straight after the restore, both at once). The same RPC then took 3.7 s cold / 0.6 s warm. Rerun one at a time: `vercel_dunnes_20261202104639` (1,784 targets) and `vercel_supervalu_20261202104815` (2,478 targets).
+- Tesco renewal catch-up on collector `:22` (schedule settings) started 10:42Z: 134 expiring within 24 h at start.
+
+**Release of #463:** image `054881a-prod` built; collector `smie-prod-tesco-apify-collect:23` registered (differs from `:22` only in the image); `tofu apply` changed only `smie-prod-tesco-renewal-daily` (→ `:23`, 40 batches, `APIFY_RECOVER_LAPSED_DAYS=7`, `APIFY_RECOVER_MAX_BATCHES=20`). Web and worker images stay `7477f32-prod`.
+
+**Egress, measured 2 Dec (per web task; 2 web tasks; ALB 24–36k requests/day so the 60 s caches refresh nearly every minute):**
+
+| Read | Bytes | Interval | Per task per day |
+|---|---:|---|---:|
+| `current_pair_review_status_json(p_active_only=true)` (1,882 rows) | 1.61 MB | 60 s | ~2.3 GB |
+| 14-day `retailer_offer_pair_reviews` ledger (1,920 rows; used only to find negative reviews, of which there are 0) | 1.57 MB | 60 s | ~2.3 GB |
+| `latest_prices` (4,758 rows) | 2.86 MB | 10 min | ~0.4 GB |
+| `products` (3,616 rows) | 0.98 MB | 30 min | ~0.05 GB |
+
+About 10 GB/day (~300 GB/month) across both tasks, ~90% from the two pair-review reads.
+
+**Fix (this PR):**
+- `src/lib/comparison-reviews.ts`: beside durable approvals, the ledger read fetches only `not_comparable` reviews, then every recent review touching those offers (either orientation), so a newer review still supersedes a negative. Same result as before; 0 rows today instead of 1.57 MB/min. No migration needed.
+- Migration `20261203090000_pair_status_digest.sql`: `current_pair_review_status_digest(p_active_only)` = MD5 of the same active rows, after the same side-cache refresh, in a fixed order. The app still checks every 60 s and downloads the 1.6 MB only when the digest changes, so revocations, SKU/identity changes and evidence expiry are picked up exactly as quickly as before. A digest read error fails closed (no approvals served). Until the migration is applied, every check downloads as before. `src/lib/pair-status-side-cache-sql.test.ts` proves the digest equals an MD5 of the exact (uncached) rows at every step and changes on a suspension.
+- Each full status download logs `[comparison] pair status downloaded` so CloudWatch can count downloads after release.
+
 ## 2 December 2026 — Tesco freshness incident: renewal failures fixed; Supabase API restricted (egress quota)
 
 **Owner baseline, 2 Dec 07:58Z:** 910 fresh Tesco prices (1,224 on 1 Dec), 276 fully verified three-store products (333 on 1 Dec). 314 Tesco offers expired in the previous 24 h and 134 more expire in the next 24 h.
