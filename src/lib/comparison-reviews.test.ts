@@ -7,15 +7,35 @@ const calls = vi.hoisted(() => ({ since: [] as string[], result: { data: [] as u
   cap: 1000 /* server max-rows */, rpcCalls: 0,
   // Single-read wrapper (20261125090000); default: not applied yet, so the paged read is used.
   json: { data: null as unknown, error: { code: 'PGRST202', message: 'Could not find the function public.current_pair_review_status_json' } as unknown }, jsonCalls: 0 }));
+// Digest RPC (20261203090000); default: not applied yet, so every check downloads the rows as before.
+const digest = vi.hoisted(() => ({ result: { data: null as unknown, error: { code: 'PGRST202', message: 'Could not find the function public.current_pair_review_status_digest' } as unknown },
+  calls: 0, ledgerQueries: [] as string[] }));
 vi.mock('@/lib/supabase', () => {
-  const builder = {
-    select: () => builder,
-    gte: (_col: string, value: string) => { calls.since.push(value); return builder; },
-    order: () => builder,
-    range: async (from: number, to: number) => calls.result.error ? calls.result
-      : { data: (calls.result.data ?? []).slice(from, Math.min(to + 1, from + calls.cap)), error: null },
+  // Each from() is a fresh query: eq / or(in) filters are applied to the queued ledger rows like PostgREST would.
+  const from = () => {
+    const filters: ((r: Record<string, unknown>) => boolean)[] = [];
+    let desc = 'all';
+    const builder = {
+      select: () => builder,
+      eq: (col: string, value: unknown) => { filters.push(r => r[col] === value); desc = `${col}=${value}`; return builder; },
+      or: (expr: string) => {
+        const m = [...expr.matchAll(/(\w+)\.in\.\(([^)]*)\)/g)].map(x => ({ col: x[1], vals: new Set(x[2].split(',')) }));
+        filters.push(r => m.some(({ col, vals }) => vals.has(String(r[col])))); desc = 'or'; return builder;
+      },
+      gte: (_col: string, value: string) => { calls.since.push(value); return builder; },
+      order: () => builder,
+      range: async (lo: number, to: number) => {
+        if (lo === 0) digest.ledgerQueries.push(desc);
+        if (calls.result.error) return calls.result;
+        const rows = (calls.result.data ?? []) as Record<string, unknown>[];
+        return { data: rows.filter(r => filters.every(f => f(r))).slice(lo, Math.min(to + 1, lo + calls.cap)), error: null };
+      },
+    };
+    return builder;
   };
-  return { supabaseAdmin: { from: () => builder, rpc: (fn: string) => fn === 'current_pair_review_status_json'
+  return { supabaseAdmin: { from, rpc: (fn: string) => fn === 'current_pair_review_status_digest'
+    ? (digest.calls++, Promise.resolve(digest.result))
+    : fn === 'current_pair_review_status_json'
     ? (calls.jsonCalls++, Promise.resolve(calls.json)) : ({ range: async (from: number, to: number) => { calls.rpcCalls++; return calls.rpc.error ? calls.rpc
     : { data: (calls.rpc.data ?? []).slice(from, Math.min(to + 1, from + calls.cap)), error: null }; } }) } };
 });
@@ -29,7 +49,63 @@ const row = { left_offer_id: 'a', right_offer_id: 'b', classification: 'exact_pr
 describe('getCurrentPairReviews', () => {
   beforeEach(() => { resetPairReviewCache(); calls.since.length = 0; calls.result = { data: [row], error: null };
     calls.rpc = { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.current_pair_review_status' } }; calls.cap = 1000; calls.rpcCalls = 0;
-    calls.json = { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.current_pair_review_status_json' } }; calls.jsonCalls = 0; });
+    calls.json = { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.current_pair_review_status_json' } }; calls.jsonCalls = 0;
+    digest.result = { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.current_pair_review_status_digest' } };
+    digest.calls = 0; digest.ledgerQueries.length = 0;
+    vi.spyOn(console, 'info').mockImplementation(() => {}); });
+  const active = { left_offer_id: 'a', right_offer_id: 'b', classification: 'exact_product', left_source_hash: 'a'.repeat(64), right_source_hash: 'b'.repeat(64),
+    left_evidence_at: at, right_evidence_at: at, reviewed_at: at, rationale: 'r', reviewer: 'owner', status: 'active' };
+  it('EGRESS: an unchanged digest skips the status download; the check still runs every 60 s', async () => {
+    calls.json = { data: [active], error: null };
+    digest.result = { data: 'd1', error: null };
+    expect(await getCurrentPairReviews(now)).toHaveLength(1);
+    expect(calls.jsonCalls).toBe(1);
+    expect(await getCurrentPairReviews(now + 61_000)).toHaveLength(1);
+    expect(digest.calls).toBe(2);
+    expect(calls.jsonCalls).toBe(1);           // unchanged: no second 1.6 MB download
+  });
+  it('EGRESS: a REVOCATION changes the digest and is applied at the next 60 s check (window unchanged)', async () => {
+    calls.json = { data: [active], error: null };
+    digest.result = { data: 'd1', error: null };
+    expect(await getCurrentPairReviews(now)).toHaveLength(1);
+    calls.json = { data: [], error: null };    // the pair was suspended / revoked
+    digest.result = { data: 'd2', error: null };
+    expect(await getCurrentPairReviews(now + 30_000)).toHaveLength(1);  // still inside the existing 60 s cache
+    expect(await getCurrentPairReviews(now + 61_000)).toHaveLength(0);  // revoked at the next check
+    expect(calls.jsonCalls).toBe(2);
+  });
+  it('EGRESS: a digest read error fails closed (no stale approvals are served)', async () => {
+    calls.json = { data: [active], error: null };
+    digest.result = { data: 'd1', error: null };
+    expect(await getCurrentPairReviews(now)).toHaveLength(1);
+    digest.result = { data: null, error: { code: '57014', message: 'statement timeout' } };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await getCurrentPairReviews(now + 61_000)).toEqual([]);
+    warn.mockRestore();
+  });
+  it('EGRESS: without the digest migration every check downloads, exactly as before', async () => {
+    calls.json = { data: [active], error: null };
+    await getCurrentPairReviews(now);
+    await getCurrentPairReviews(now + 61_000);
+    expect(calls.jsonCalls).toBe(2);
+  });
+  it('EGRESS: beside durable approvals only NEGATIVE ledger rows are read; positives are never downloaded', async () => {
+    calls.json = { data: [active], error: null };
+    calls.result = { data: Array.from({ length: 50 }, (_, i) => ({ ...row, id: `p${i}`, left_offer_id: `x${i}` })), error: null };
+    expect((await getCurrentPairReviews(now)).filter(r => !r.monitored)).toEqual([]);
+    expect(digest.ledgerQueries).toEqual(['classification=not_comparable']);  // no pair-row follow-up when there are no negatives
+  });
+  it('EGRESS: a negative is still superseded by a newer review of the same pair in the REVERSE orientation', async () => {
+    calls.json = { data: [], error: null };
+    const later = '2026-11-17T11:00:00Z';
+    calls.result = { data: [
+      { ...row, id: 'n1', classification: 'not_comparable' },
+      { ...row, id: 'p1', left_offer_id: 'b', right_offer_id: 'a', reviewed_at: later, left_captured_at: later, right_captured_at: later },
+      { ...row, id: 'n2', left_offer_id: 'c', right_offer_id: 'd', classification: 'not_comparable' },
+    ], error: null };
+    const reviews = await getCurrentPairReviews(now);
+    expect(reviews.map(r => `${r.left_offer_id}${r.right_offer_id}:${r.classification}`)).toEqual(['cd:not_comparable']);
+  });
   it('single read: with the jsonb wrapper applied, every row comes from ONE execution (no paged calls)', async () => {
     const base = { left_offer_id: 'a', right_offer_id: 'b', classification: 'exact_product', left_source_hash: 'a'.repeat(64), right_source_hash: 'b'.repeat(64),
       left_evidence_at: at, right_evidence_at: at, reviewed_at: at, rationale: 'r', reviewer: 'owner', status: 'active' };

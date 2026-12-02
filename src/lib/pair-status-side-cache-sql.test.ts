@@ -53,7 +53,8 @@ describe('pair status side cache is behaviour-identical', () => {
         values ('${s}', 'supervalu', '${ssku}', 'captured_product', '${surl}', '${surl}', '${surl}', '${'d'.repeat(64)}', 'retailer-identity-response-v3', '${identity('Heinz Soup Big (400 g)')}'::jsonb, now())`);
       if (i % 11 === 5) await db.exec(`update public.store_products set store_sku = '${String(1000000000 + 900 + i)}' where id = '${s}'`);
     }
-    for (const m of ['20261123120000_pair_status_performance', '20261125090000_pair_status_single_read', '20261125120000_pair_status_pre_aggregate', '20261127090000_pair_status_side_cache'])
+    for (const m of ['20261123120000_pair_status_performance', '20261125090000_pair_status_single_read', '20261125120000_pair_status_pre_aggregate', '20261127090000_pair_status_side_cache',
+      '20261203090000_pair_status_digest'])
       await db.exec(readFileSync(`supabase/migrations/${m}.sql`, 'utf8'));
     // Exact rows vs cached rows at the same instant, as multisets in both directions.
     const diff = async (active: boolean) => (await db.query<{ exact: number; cached: number; d: number }>(`
@@ -62,7 +63,18 @@ describe('pair status side cache is behaviour-identical', () => {
       c as (select * from public.pair_review_status_rows_cached((select at from t), $1))
       select (select count(*) from e)::int exact, (select count(*) from c)::int cached,
         ((select count(*) from (select * from e except all select * from c) a) + (select count(*) from (select * from c except all select * from e) b))::int d`, [active])).rows[0];
-    const same = async (label: string) => { for (const active of [false, true]) { const r = await diff(active); expect({ label, active, ...r }).toMatchObject({ d: 0 }); expect(r.cached).toBe(r.exact); } };
+    // Digest (20261203090000) = md5 of the EXACT (uncached) active rows in a fixed order, so the app re-downloads exactly when
+    // the active status changes. Checked after every step below.
+    const digests: string[] = [];
+    const digestMatches = async (label: string) => {
+      const r = (await db.query<{ got: string; want: string }>(`select public.current_pair_review_status_digest(true) got,
+        md5(coalesce((select jsonb_agg(to_jsonb(s) order by s.left_offer_id, s.right_offer_id, s.reviewed_at, s.classification)
+          from public.pair_review_status_rows(now(), true) s), '[]'::jsonb)::text) want`)).rows[0];
+      expect({ label, got: r.got }).toEqual({ label, got: r.want });
+      digests.push(r.got);
+    };
+    const same = async (label: string) => { for (const active of [false, true]) { const r = await diff(active); expect({ label, active, ...r }).toMatchObject({ d: 0 }); expect(r.cached).toBe(r.exact); }
+      await digestMatches(label); };
     const statuses = async () => (await db.query<{ s: string; n: number }>(`select status s, count(*)::int n from public.pair_review_status_rows(now(), false) group by 1 order by 1`)).rows;
     const refresh = async () => (await db.query<{ n: number }>(`select public.refresh_pair_review_side_cache() n`)).rows[0].n;
 
@@ -72,6 +84,7 @@ describe('pair status side cache is behaviour-identical', () => {
     expect(initial.map(x => x.s)).toEqual(expect.arrayContaining(['active']));
     // 1. a second refresh with no new evidence changes nothing
     await refresh(); await same('idempotent refresh');
+    expect(digests[1]).toBe(digests[0]);   // unchanged status: unchanged digest (no download)
     // 2. new CHANGED-identity evidence on a SuperValu side (sticky identity change) and an observation under ANOTHER SKU
     const sv = (await db.query<{ id: string; store_sku: string }>(`select id, store_sku from public.store_products where store = 'supervalu' order by id limit 6`)).rows;
     const resp = (offer: string, sku: string, title: string, ageDays: number, recordedAhead = '0 hours') => db.query(`insert into public.retailer_identity_responses(store, sku, product_url, requested_url, final_url, retrieved_at,
@@ -82,6 +95,7 @@ describe('pair status side cache is behaviour-identical', () => {
     await resp(sv[1].id, '1099999991', 'Heinz Soup (400 g)', 0.01);
     await resp(sv[2].id, sv[2].store_sku, 'Heinz Soup (400 g)', 0.01);          // fresh unchanged evidence
     await refresh(); await same('changed identity + other sku + fresh evidence');
+    expect(digests.at(-1)).not.toBe(digests[0]);   // a suspension changes the digest (picked up at the next 60 s check)
     const after2 = await statuses();
     expect(after2.find(x => x.s === 'suspended_identity_changed')?.n ?? 0).toBeGreaterThanOrEqual(1);
     expect(after2.find(x => x.s === 'suspended_sku_changed')?.n ?? 0).toBeGreaterThanOrEqual(1);
@@ -125,6 +139,9 @@ describe('pair status side cache is behaviour-identical', () => {
       has_function_privilege('service_role', 'public.current_pair_review_status_json(timestamptz,boolean)', 'execute') s,
       has_table_privilege('service_role', 'public.pair_review_side_cache', 'insert') w`)).rows[0];
     expect(g).toEqual({ a: false, s: true, w: false });
+    const dg = (await db.query<{ a: boolean; s: boolean }>(`select has_function_privilege('anon', 'public.current_pair_review_status_digest(boolean)', 'execute') a,
+      has_function_privilege('service_role', 'public.current_pair_review_status_digest(boolean)', 'execute') s`)).rows[0];
+    expect(dg).toEqual({ a: false, s: true });
     await db.close();
   }, 180000);
 });
