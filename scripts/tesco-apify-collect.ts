@@ -250,6 +250,19 @@ async function main() {
   await logProviderSpend('end');
   await reconcileOutstandingReservations('end');
   await logCoverage('end');
+  // Campaign spend straight from the durable ledger (apify_campaign_committed_usd: settled actual + outstanding reserved),
+  // for the CloudWatch usage alarms. Observability only: the cap itself is enforced by apify_reserve_budget. NOTE the
+  // per-batch `spentUsd` field in batch_done is the ledger's REMAINING amount, not spend (2 Dec 2026).
+  async function logBudgetStatus() {
+    try {
+      const { data, error } = await sb.rpc('apify_campaign_committed_usd', { p_campaign: campaign });
+      if (error) throw new Error(error.message);
+      const committedUsd = Number(data);
+      console.log(JSON.stringify({ event: 'budget_status', mode, campaign, committedUsd, capUsd: budgetUsd,
+        pctOfCap: budgetUsd > 0 ? Math.round((committedUsd / budgetUsd) * 1000) / 10 : null }));
+    } catch (e) { console.log(JSON.stringify({ event: 'budget_status_failed', campaign, message: e instanceof Error ? e.message : 'err' })); }
+  }
+  await logBudgetStatus();
   console.log(JSON.stringify({ event: 'campaign_summary', mode, batches: batches.length, ...totals }));
 }
 
