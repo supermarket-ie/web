@@ -6,6 +6,12 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 2 December 2026 23:30Z — Tesco renewal hard cap raised to $50/month (owner-approved); alert email subscribed
+
+- Owner approved **$50/month** (not the proposed $300) for campaign `tesco-renewal-YYYY-MM`: `var.tesco_renewal_monthly_cap_usd` default 20 → 50, passed as `APIFY_BUDGET_USD` to both renewal schedules (03:40 and 15:40Z). Hard enforcement unchanged (`apify_reserve_budget` refuses over-cap reservations). Usage alarms now $25 (50%) and $40 (80%); budget-exhausted, expiry-risk and missed-renewal alarms unchanged. The Apify ACCOUNT limit stays a separate outer ceiling.
+- SNS `smie-prod-tesco-alerts` email subscription: `var.tesco_alert_email`, defaulting to the existing ops recipient `var.scrape_alert_email` (set in the gitignored `terraform.tfvars`; no address committed). AWS sends a confirmation email; alarms are delivered only after the recipient confirms it.
+- Owner-verified production at 23:22Z: Tesco 1,219, Dunnes 1,624, SuperValu 2,229 fresh; 334 fully verified three-store products.
+
 ## 2 December 2026 (evening) — Recovery reconciled; digest live; renewal budget made explicit + alerted; second daily renewal
 
 **Recovery outcome (collector `:22` renewal 10:42–12:20Z, then `:23` renewal + lapsed recovery 12:20–13:49Z):**
