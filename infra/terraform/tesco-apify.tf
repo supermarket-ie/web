@@ -23,7 +23,8 @@ variable "tesco_apify_task_definition" {
 variable "tesco_renewal_monthly_cap_usd" {
   description = "Hard monthly USD cap for the Tesco renewal campaign (database-enforced)."
   type        = number
-  default     = 20
+  # OWNER APPROVAL REQUIRED before merge: raises the hard monthly renewal cap from $20 to $300.
+  default = 300
   validation {
     condition     = var.tesco_renewal_monthly_cap_usd > 0 && var.tesco_renewal_monthly_cap_usd <= 300
     error_message = "tesco_renewal_monthly_cap_usd must be > 0 and <= 300."
