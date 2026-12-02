@@ -23,14 +23,15 @@ variable "tesco_apify_task_definition" {
 variable "tesco_renewal_monthly_cap_usd" {
   description = "Hard monthly USD cap for the Tesco renewal campaign (database-enforced)."
   type        = number
-  default     = 20
+  # Owner-approved 2 Dec 2026 23:22Z: $50/month (raised from $20; $300 was proposed and declined).
+  default = 50
   validation {
     condition     = var.tesco_renewal_monthly_cap_usd > 0 && var.tesco_renewal_monthly_cap_usd <= 300
     error_message = "tesco_renewal_monthly_cap_usd must be > 0 and <= 300."
   }
 }
 variable "tesco_alert_email" {
-  description = "Email subscribed to Tesco renewal/budget alarms (SNS). Empty = topic only, no subscription. The recipient must confirm the AWS email."
+  description = "Email subscribed to Tesco renewal/budget alarms (SNS). Empty = the existing operational scrape-alert recipient (var.scrape_alert_email). The recipient must confirm the AWS email."
   type        = string
   default     = ""
 }
@@ -249,13 +250,14 @@ resource "aws_sns_topic_policy" "tesco_alerts" {
   })
 }
 resource "aws_sns_topic_subscription" "tesco_alerts_email" {
-  count     = local.tesco_apify_on && var.tesco_alert_email != "" ? 1 : 0
+  count     = local.tesco_apify_on && local.tesco_alert_endpoint != "" ? 1 : 0
   topic_arn = aws_sns_topic.tesco_alerts[0].arn
   protocol  = "email"
-  endpoint  = var.tesco_alert_email
+  endpoint  = local.tesco_alert_endpoint
 }
 locals {
-  tesco_alarm_actions = local.tesco_apify_on ? [aws_sns_topic.tesco_alerts[0].arn] : []
+  tesco_alert_endpoint = var.tesco_alert_email != "" ? var.tesco_alert_email : var.scrape_alert_email
+  tesco_alarm_actions  = local.tesco_apify_on ? [aws_sns_topic.tesco_alerts[0].arn] : []
 }
 
 # --- Renewal budget usage (collector `budget_status` event at the end of every run, read from the ledger) -------------
