@@ -13,7 +13,7 @@ variable "tesco_apify_task_definition" {
   description = "Pinned family:revision of the Tesco Apify collector to schedule, e.g. smie-prod-tesco-apify-collect:13. Empty = no schedule."
   type        = string
   # Version-controlled production pin (bump together with a new image).
-  default = "smie-prod-tesco-apify-collect:22"
+  default = "smie-prod-tesco-apify-collect:23"
 }
 
 variable "tesco_renewal_schedule_state" {
@@ -96,7 +96,12 @@ resource "aws_scheduler_schedule" "tesco_renewal" {
           name = "tesco-apify-collect"
           environment = [
             { name = "APIFY_MODE", value = "renewal" },
-            { name = "APIFY_MAX_BATCHES", value = "20" },
+            # 2 Dec 2026: 20 x 25 = 500 could not cover a same-day cohort (750 first prices on 24 Nov), so 314 lapsed.
+            { name = "APIFY_MAX_BATCHES", value = "40" },
+            # Also recover PROVEN prices that lapsed within the last 7 days (expansion mode, renewal budget,
+            # unchanged-verification reuse only; scripts/tesco-apify-collect.ts, src/lib/tesco-lapsed-recovery.ts).
+            { name = "APIFY_RECOVER_LAPSED_DAYS", value = "7" },
+            { name = "APIFY_RECOVER_MAX_BATCHES", value = "20" },
           ]
         }
       ]

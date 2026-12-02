@@ -6,6 +6,37 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 2 December 2026 — Tesco freshness incident: renewal failures fixed; Supabase API restricted (egress quota)
+
+**Owner baseline, 2 Dec 07:58Z:** 910 fresh Tesco prices (1,224 on 1 Dec), 276 fully verified three-store products (333 on 1 Dec). 314 Tesco offers expired in the previous 24 h and 134 more expire in the next 24 h.
+
+**BLOCKER (owner action): Supabase API restricted.** Every PostgREST call returns HTTP 402 `exceed_egress_quota` ("The project owner must upgrade their plan or remove spend caps to restore service"). Still 402 at 08:05Z. Collection, renewal, matching and measurement cannot run until the owner raises the plan or removes the spend cap. Likely egress consumers (not yet measured, not yet changed): the website catalogue rebuild re-reading the pair-status JSON every 60 s per web task; the Tesco selector re-reading all mappings, pair reviews (with `machine_evidence`) and pair status on every batch; and operator measurement scripts.
+
+**Why 314 offers lapsed.** The 24 Nov first-price cohort (750 prices) became due for renewal on the same day, and four separate failures followed:
+
+| Run | Failure |
+|---|---|
+| 29 Nov | Capped at 500: schedule `APIFY_MAX_BATCHES=20` × batch 25. |
+| 30 Nov | Task crashed after 3 batches on `apify_finalise_tesco_page: lease_lost_or_superseded`. |
+| 1 Dec | Task crashed on one offer's `observation_changed` refusal; one item's error ended the whole run. |
+| 2 Dec | `exceed_egress_quota` (above). |
+
+The database allows renewal only while `latest_prices` (7-day window) still holds the observation, so once lapsed an offer can only be collected in expansion mode. Before this PR, expansion re-ran the full AI identity check for it.
+
+**Fix (this PR; deployment waits on the Supabase restriction):**
+- `src/lib/tesco-apify-collection.ts`: a per-item finalise refusal (`observation_changed`, `mapping_snapshot_changed`, `no_recorded_ok_page_for_mapping`, `not_due_or_observation_changed`, `already_observed`) now holds that item only (`finalise_recheck_failed`). A lost lease ends the batch with `stopped='lease_lost'`, and the script starts the next batch with a fresh lease. Unknown errors still abort (fail closed).
+- New `lapsedRecovery` deps flag: a PROVEN offer collected in expansion may reuse its unchanged identity verification under the same rule as renewal (deterministic gate passed, same fingerprint, current rule version, unexpired, not invalidated). It never applies to an unproven first-price candidate.
+- New `src/lib/tesco-lapsed-recovery.ts` and `APIFY_RECOVER_LAPSED_DAYS` / `APIFY_RECOVER_MAX_BATCHES` in `scripts/tesco-apify-collect.ts`: after its renewal batches, a renewal run also recovers proven offers with a success receipt within (7 + N) days and no current price, products with fresh Dunnes AND SuperValu prices first. Spend comes from the monthly renewal campaign (`tesco-renewal-YYYY-MM`, $20). Legacy long-lapsed holds fall outside the window and are not blanket-retried.
+- `infra/terraform/tesco-apify.tf`: daily renewal `APIFY_MAX_BATCHES` 20 → 40 (up to 1,000 renewals), `APIFY_RECOVER_LAPSED_DAYS=7`, `APIFY_RECOVER_MAX_BATCHES=20`; collector pin `:22` → `:23`. Register `:23` from this PR's image before `tofu apply`.
+
+**Recorded late (28 Nov – 1 Dec, before the incident):**
+- Machine matching added 197 approvals on 28 Nov; 76 of the 86-product cohort became fully verified (246 → 322).
+- The 469-entry barcode recapture was fully processed: 55 strong observations; 18 new offers attached (SuperValu strong 9 + review 3, all 12 priced; Dunnes strong 4 + review 2).
+- Brennans pack corrections applied (#461); Dr. Oetker Bistro Speciale held (#462, product format differs between retailers). Release `7477f32` on web, SQS consumer and scheduled tasks.
+- Unconfirmed: the 29 Nov machine-matching run (ECS task `5b22c1d0095c431ebfafe25fccfa699a`).
+
+**Next once the API is restored:** run renewal for the expiring offers; run lapsed recovery for the 314 (the 56 that restore three-store comparisons first, then the 103, then the rest); then machine matching, and remeasure against the 910 / 276 baseline.
+
 ## 28 November 2026 — SuperValu review-tier tranche complete (migration 20261128090000 applied as 20261126082028)
 
 - `scripts/supervalu-review-attach.ts`, 5 batches over 270 candidates: **120 attached** (35, 22, 31, 18, 14), each with an active AI acceptance (basis `ai_review`).

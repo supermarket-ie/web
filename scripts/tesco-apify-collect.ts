@@ -19,8 +19,11 @@
 //   APIFY_FIRST_PRICE_SELF_EVIDENCE = '1' to allow Tesco self-evidence first prices (default off)
 //   APIFY_TARGET_IDS    = comma-separated Tesco mapping UUIDs: ONLY these are eligible (targeted queue)
 //   APIFY_LEASE_WAIT_MINUTES = wait up to N minutes (max 360) for the collector lease instead of failing (default 0)
+//   APIFY_RECOVER_LAPSED_DAYS = renewal runs also recover proven prices that lapsed within N days (default 0 = off)
+//   APIFY_RECOVER_MAX_BATCHES = batches for that recovery pass (default 20, max 40)
 import { createClient } from '@supabase/supabase-js';
 import { collectTescoApify, parseTargetIds, type ApifyCollectionResult } from '../src/lib/tesco-apify-collection';
+import { loadLapsedRecovery } from '../src/lib/tesco-lapsed-recovery';
 import { readFileSync } from 'node:fs';
 import { planRecoveryQueue, type RecoveryPlan } from '../src/lib/tesco-recovery-queue';
 import { prepareFirstPriceApprovals } from '../src/lib/tesco-first-price-approval';
@@ -209,8 +212,35 @@ async function main() {
       unavailable: result.unavailable, evidenceRecorded: result.evidenceRecorded, stopped: result.stopped, spentUsd: result.spentUsd }));
     if (result.stopped === 'no_eligible_products') break;
     if (result.stopped === 'budget_exhausted') break;
+    // A lost lease ends only that batch: the next batch begins a new run with a fresh lease.
+    if (result.stopped === 'lease_lost') continue;
     // A transport stop paused the gate; do not start another batch this run.
     if (result.stopped && !['complete'].includes(result.stopped)) break;
+  }
+
+  // LAPSED RECOVERY (APIFY_RECOVER_LAPSED_DAYS, renewal runs only; default off): PROVEN Tesco mappings whose last success
+  // receipt is within (7 + N) days but which have NO current observation (the price passed the 7-day cutoff, so the
+  // database no longer allows renewal). Collected in EXPANSION mode under the RENEWAL campaign budget, with the same
+  // unchanged-verification reuse as renewal (deps.lapsedRecovery). Ordered: records with fresh Dunnes AND SuperValu prices
+  // first (they restore three-store comparisons). Legacy long-lapsed holds are outside the window, so they are not retried.
+  const recoverDays = Math.max(0, Math.min(30, Number(process.env.APIFY_RECOVER_LAPSED_DAYS ?? 0) || 0));
+  if (mode === 'renewal' && recoverDays > 0) {
+    const { ids: ordered, withBothPeers } = await loadLapsedRecovery(sb, recoverDays);
+    console.log(JSON.stringify({ event: 'lapsed_recovery_selected', days: recoverDays, lapsed: ordered.length, withBothPeers }));
+    const recoverMax = Math.max(1, Math.min(40, Number(process.env.APIFY_RECOVER_MAX_BATCHES ?? 20)));
+    for (let b = 0; b < recoverMax && ordered.length; b += 1) {
+      await reconcileOutstandingReservations(`recover_batch_${b}`);
+      if (!(await providerHeadroomOk(`recover_batch_${b}`))) break;
+      const result = await withApifyLeaseWait(() => collectTescoApify('expansion', limit, {
+        sb, fetchApify, campaign, budgetUsd, perRequestUsd, allowFirstPrice: false, lapsedRecovery: true,
+        selection: { targetIds: ordered }, log: (e) => console.log(JSON.stringify(e)),
+      }), { waitMs: leaseWaitMinutes * 60_000, log: (e) => console.log(JSON.stringify({ ...e, batch: `recover_${b}` })) });
+      batches.push(result);
+      console.log(JSON.stringify({ event: 'batch_done', batch: `recover_${b}`, runId: result.runId, requested: result.requested, accepted: result.accepted,
+        held: result.held, unavailable: result.unavailable, evidenceRecorded: result.evidenceRecorded, stopped: result.stopped, spentUsd: result.spentUsd }));
+      if (result.stopped === 'lease_lost') continue;
+      if (result.stopped) break;
+    }
   }
 
   const totals = batches.reduce((a, r) => ({
