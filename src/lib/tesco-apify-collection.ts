@@ -146,6 +146,11 @@ export type ApifyCollectionDeps = {
   // single-use approval row (tesco_first_price_approvals) bound to the exact
   // mapping snapshot. Without an approval nothing is admitted. Default false.
   allowFirstPrice?: boolean;
+  // LAPSED RECOVERY (2 Dec 2026): a PROVEN mapping whose price passed the 7-day cutoff can no longer be renewed (the
+  // database allows renewal only while a current observation exists), so it is collected in EXPANSION mode. With this
+  // flag the same unchanged-verification reuse as renewal applies to it: deterministic gate passed, identity fingerprint
+  // unchanged, current rule version, unexpired, not invalidated. Never applies to an unproven first-price candidate.
+  lapsedRecovery?: boolean;
   // APIFY_FIRST_PRICE_SELF_EVIDENCE='1' (default false): a first price may rest
   // on Tesco's own source (selfEvidenceFirstPriceReasons) instead of two fresh
   // matching peers. Still requires a full deterministic pass (no canonical-gap
@@ -1007,7 +1012,8 @@ export async function collectTescoApify(
         // RENEWAL may use the cheap deterministic check alone. A canonical-gap
         // RECOVERY item can NEVER use reuse — it always needs a fresh AI verdict.
         const existing = canonicalGapEligible ? null : await readActiveVerification(sb, ident.storeProductId);
-        const reuse = !canonicalGapEligible && mode === 'renewal' && verificationReusable(existing, liveFingerprint);
+        const reuse = !canonicalGapEligible && (mode === 'renewal' || (mode === 'expansion' && deps.lapsedRecovery === true && !m.firstPrice))
+          && verificationReusable(existing, liveFingerprint);
         if (reuse) {
           decision = 'accept_pending_finalise';
           method = 'deterministic';
@@ -1131,13 +1137,22 @@ export async function collectTescoApify(
         ...(s.approval ? { p_approval_id: s.approval.id, p_live_identity_fingerprint: s.fingerprint } : {}),
       });
       } catch (err) {
-        // A first-price finalise refusal (approval invalid/consumed/changed,
-        // identity or evidence mismatch) holds THIS item only: the RPC rolled
-        // back, so nothing was written and the approval is unconsumed. Any other
-        // failure keeps its previous behaviour (abort + close the run).
-        if (!s.approval) throw err;
-        deps.log?.({ event: 'first_price_finalise_refused', sku: s.ident.storeSku,
-          message: err instanceof Error ? err.message : 'finalise refused' });
+        const message = err instanceof Error ? err.message : 'finalise refused';
+        // The lease is gone (another run superseded it, or it expired): nothing more can be finalised in THIS
+        // run. Stop the batch cleanly; the caller may start a new batch with a fresh lease. The un-finalised
+        // items wrote nothing and are re-selected after the per-URL exclusion (24 Nov 2026: one lost lease
+        // used to crash the whole renewal task and leave hundreds of offers to expire).
+        if (/lease_lost_or_superseded/.test(message)) {
+          deps.log?.({ event: 'finalise_lease_lost', sku: s.ident.storeSku, remaining: staged.length - staged.indexOf(s) });
+          result.stopped = 'lease_lost';
+          break;
+        }
+        // A finalise refusal for THIS item (first-price approval invalid/consumed/changed; or for any write the
+        // atomic recheck: observation changed, snapshot changed, no recorded page, not due) holds this item only:
+        // the RPC rolled back, nothing was written. Unknown failures still abort the run.
+        const perItem = /observation_changed|mapping_snapshot_changed|no_recorded_ok_page_for_mapping|not_due_or_observation_changed|already_observed/.test(message);
+        if (!s.approval && !perItem) throw err;
+        deps.log?.({ event: s.approval ? 'first_price_finalise_refused' : 'finalise_refused', sku: s.ident.storeSku, message });
         rec = null;
       }
       if (rec?.finalised) {

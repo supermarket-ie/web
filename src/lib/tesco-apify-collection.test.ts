@@ -658,6 +658,32 @@ describe('collectTescoApify — reusable verification (defect 3)', () => {
     expect(aiCalls).toBe(0); // reuse path skipped the AI
   });
 
+  it('LAPSED RECOVERY: a proven offer with no current price reuses its unchanged verification in expansion only with lapsedRecovery', async () => {
+    const fx = fixtures();
+    const first = makeFakeSb({ mappings: fx.mappings, latest: fx.latest, receipts: fx.receipts, recent: fx.recent, provenance: (fx as { provenance?: Row[] }).provenance });
+    await collectTescoApify('renewal', 10, baseDeps(first.sb, okFetch(item())));
+    const fp = String(first.calls.find(c => c.fn === 'apify_record_identity_verification')!.args.p_identity_fingerprint);
+    const verifications = [{ identity_fingerprint: fp, rule_version: IDENTITY_ASSESSMENT_RULE_VERSION,
+      reusable_until: new Date(Date.now() + 86_400_000).toISOString(), invalidated_at: null }];
+    const run = async (lapsedRecovery: boolean) => {
+      let aiCalls = 0;
+      const countingRunner = async () => { aiCalls++; return aiRunner('verified_exact')(); };
+      // latest: [] = the price lapsed (no current observation); receipts keep it proven.
+      const { sb } = makeFakeSb({ mappings: fx.mappings, latest: [], receipts: fx.receipts, recent: fx.recent,
+        provenance: (fx as { provenance?: Row[] }).provenance, verifications });
+      const res = await collectTescoApify('expansion', 10, {
+        sb, fetchApify: okFetch(item()), campaign: 'tesco-apify-test', budgetUsd: 10, perRequestUsd: 0.002,
+        sleep: async () => {}, assessOptions: { runModel: countingRunner as never }, lapsedRecovery,
+      });
+      return { res, aiCalls };
+    };
+    const withFlag = await run(true);
+    expect(withFlag.res.requested).toBe(1);
+    expect(withFlag.aiCalls).toBe(0);        // unchanged verification reused
+    const without = await run(false);
+    expect(without.aiCalls).toBeGreaterThan(0); // ordinary expansion reassesses
+  });
+
   it('verificationReusable is false for a mismatched fingerprint, stale rule, expiry or invalidation', () => {
     const now = new Date(Date.now() + 1_000_000).toISOString();
     const good = { identity_fingerprint: 'f', rule_version: IDENTITY_ASSESSMENT_RULE_VERSION, reusable_until: now, invalidated_at: null };
@@ -1092,6 +1118,33 @@ describe('collectTescoApify — first-price approval wiring', () => {
     expect(res.held).toBe(1);
     expect(res.perProduct[0].reasons).toEqual(['finalise_recheck_failed']);
     expect(calls.some(c => c.fn === 'apify_close_tesco_run')).toBe(true);
+  });
+
+  it('RENEWAL: a per-item finalise refusal (observation_changed) holds that item and the run continues and closes', async () => {
+    const { sb, calls } = makeFakeSb({ mappings: [mapping()], latest: [{ store_product_id: U, observed_at: '2026-10-01T00:00:00Z', price: 3.5 }],
+      receipts: [{ store_product_id: U, outcome: 'success' }], recent: [], peers: peers(), finaliseError: 'observation_changed' });
+    const res = await collectTescoApify('renewal', 10, baseDeps(sb, okFetch(nutella()), { assessOptions: { runModel: aiRunner('verified_exact') as never } }));
+    expect(res.accepted).toBe(0);
+    expect(res.held).toBe(1);
+    expect(res.perProduct[0].reasons).toEqual(['finalise_recheck_failed']);
+    expect(res.stopped).toBeNull();
+    expect(calls.some(c => c.fn === 'apify_close_tesco_run')).toBe(true);
+  });
+
+  it('RENEWAL: a lost lease stops the batch cleanly (stopped=lease_lost, nothing accepted, run closed) instead of throwing', async () => {
+    const { sb, calls } = makeFakeSb({ mappings: [mapping()], latest: [{ store_product_id: U, observed_at: '2026-10-01T00:00:00Z', price: 3.5 }],
+      receipts: [{ store_product_id: U, outcome: 'success' }], recent: [], peers: peers(), finaliseError: 'lease_lost_or_superseded' });
+    const res = await collectTescoApify('renewal', 10, baseDeps(sb, okFetch(nutella()), { assessOptions: { runModel: aiRunner('verified_exact') as never } }));
+    expect(res.stopped).toBe('lease_lost');
+    expect(res.accepted).toBe(0);
+    expect(calls.some(c => c.fn === 'apify_close_tesco_run')).toBe(true);
+  });
+
+  it('RENEWAL: an unknown finalise failure still aborts (fail closed)', async () => {
+    const { sb } = makeFakeSb({ mappings: [mapping()], latest: [{ store_product_id: U, observed_at: '2026-10-01T00:00:00Z', price: 3.5 }],
+      receipts: [{ store_product_id: U, outcome: 'success' }], recent: [], peers: peers(), finaliseError: 'something_unexpected' });
+    await expect(collectTescoApify('renewal', 10, baseDeps(sb, okFetch(nutella()), { assessOptions: { runModel: aiRunner('verified_exact') as never } })))
+      .rejects.toThrow(/something_unexpected/);
   });
 
   it('a PROVEN write omits every approval param (matches the RPC signatures deployed today)', async () => {
