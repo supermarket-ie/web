@@ -6,6 +6,25 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 3 December 2026 00:45Z — $50 cap live; first-price pipeline run; digest egress measured; lapsed holds categorised
+
+**Applied (#466, main 1f13eb6):** both renewal schedules (03:40Z `smie-prod-tesco-renewal-daily`, 15:40Z `smie-prod-tesco-renewal-retry`) run `smie-prod-tesco-apify-collect:24` with `APIFY_BUDGET_USD=50`; usage alarms $25 / $40. SNS email subscription to the ops recipient is **PendingConfirmation**: no alarm email is delivered until the recipient confirms the AWS message. The first scheduled runs on `:24` (3 Dec 03:40Z and 15:40Z) were NOT yet observed at the time of writing.
+
+**Spend:** Apify ACCOUNT cycle 8 Nov–7 Dec: $29.49 of the $80 limit (≈ $50.5 left in the cycle). Renewal ledger `tesco-renewal-2026-12`: $1.28 of $50. Growth ledger `tesco-apify-20261108` (owner-approved $50 cap, used since the first-price waves): $11.81 → $11.99 of $50 after tonight's evidence run ($0.18 for 97 evidence pages). Approval assessment uses Bedrock only (not measured).
+
+**First-price pipeline (eligible pool is small):** selector counts at 23:45Z: 74 no-receipt both-peer candidates without evidence, 58 with evidence, 0 live approvals.
+- Approve (existing evidence): 41 assessed, 0 approved (29 first-price peer hold, 10 deterministic, 2 AI uncertain).
+- Evidence run (`:24`, 4 batches): 97 pages recorded, 0 price writes.
+- Approve (new evidence): 132 assessed, **2 approved** (expire 6 Dec 00:35Z); held 93 deterministic, 29 peer, 2 AI rejected, 6 AI uncertain.
+- One-off schedule **`smie-prod-tesco-first-price-20261204`** at `at(2026-12-04T01:00:00)` UTC (outside Terraform; ActionAfterCompletion DELETE): `:24`, expansion + `APIFY_ALLOW_FIRST_PRICE=1`, `APIFY_TARGET_IDS` = the 2 approved offers, 1 batch, growth cap $50.
+- **Growth blocker:** the first-price route can add ~2 prices from the current pool. Reaching 1,500 (+281) needs more Tesco offers that pass the deterministic gate and have two fresh peers: canonical name/brand/pack enrichment of generic records, guarded mapping repair, and new Dunnes/SuperValu matches. Ordinary expansion of proven-never-observed mappings yields ~0.2% and is not re-run.
+
+**Lapsed Tesco holds (13), kept separate:**
+- Temporary, no regular price on Tesco's page (retried daily by the lapsed-recovery pass; 24h URL exclusion): 253780736 Mini Babybel 6x20g; 256876792 Free From Fusilli 500g; 296048583 Lindt Excellence 78% 100g; 305965589 Biotiful Kefir 1L; 309175544 Salt & Vinegar Rice Cakes 130g; 314943636 Properoni 80g; 321761443 Pringles Smokey Bacon 165g; 323324238 Bunalun Organic Black Beans 400g.
+- Genuine identity (canonical record vs Tesco listing; need repair/enrichment, not retries): 256138952 Pedigree Biscrok 500g (canonical says Multi Mix); 256149795 Tesco Dried Oregano (canonical "Oregano Dried", no pack); 295871790 Blue Dragon Chow Mein sauce (canonical has no brand/pack); 302134799 Colgate Max Fresh Cooling Crystals (canonical "Max Fresh Blue"); 322992536 Gillette Shave Foam Sensitive (canonical generic "Shaving Foam 250ml").
+
+**Egress after the digest:** 20:31Z–00:17Z: 33 full status downloads (≈ 53 MB) vs ≈ 305 (≈ 490 MB) at the earlier rate, an 89% cut; 0 downloads 21:26–23:16Z. Every later download followed a real status change (17 distinct digests; active rows 1,872–1,876 as pairs crossed the 14-day evidence window or gained evidence), and both web tasks picked each change up within 0–80 s of each other, on their next 60 s check. Ledger read: 0 rows. 0 `review ledger unavailable` errors.
+
 ## 2 December 2026 23:30Z — Tesco renewal hard cap raised to $50/month (owner-approved); alert email subscribed
 
 - Owner approved **$50/month** (not the proposed $300) for campaign `tesco-renewal-YYYY-MM`: `var.tesco_renewal_monthly_cap_usd` default 20 → 50, passed as `APIFY_BUDGET_USD` to both renewal schedules (03:40 and 15:40Z). Hard enforcement unchanged (`apify_reserve_budget` refuses over-cap reservations). Usage alarms now $25 (50%) and $40 (80%); budget-exhausted, expiry-risk and missed-renewal alarms unchanged. The Apify ACCOUNT limit stays a separate outer ceiling.
