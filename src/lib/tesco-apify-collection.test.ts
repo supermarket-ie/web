@@ -1140,6 +1140,28 @@ describe('collectTescoApify — first-price approval wiring', () => {
     expect(calls.some(c => c.fn === 'apify_close_tesco_run')).toBe(true);
   });
 
+  it('RENEWAL: a transport pause keeps its stop reason when staged items then lose the lease (4 Dec 2026)', async () => {
+    // Item 1 is staged; item 2 hits a provider transport failure, which records a pausing page (the gate is paused and the
+    // lease released). Finalising item 1 then reports lease_lost. The run must report the TRANSPORT stop, so the caller does
+    // not start another batch into a paused gate (it did on 4 Dec and the task exited on apify_gate_unavailable).
+    const U2 = '22222222-2222-4222-8222-222222222222';
+    const second = { ...mapping(), id: U2, store_sku: '305123457', store_url: 'https://www.tesco.ie/shop/en-IE/products/305123457' };
+    const { sb } = makeFakeSb({ mappings: [mapping(), second],
+      latest: [{ store_product_id: U, observed_at: '2026-10-01T00:00:00Z', price: 3.5 }, { store_product_id: U2, observed_at: '2026-10-02T00:00:00Z', price: 3.5 }],
+      receipts: [{ store_product_id: U, outcome: 'success' }, { store_product_id: U2, outcome: 'success' }], recent: [], peers: peers(),
+      finaliseError: 'lease_lost_or_superseded' });
+    const throwingClient = { runProductUrls: async () => { throw new Error('Apify API GET /datasets/x/items -> 502'); } };
+    const fetch = async (u: string, maxChargeUsd?: number) => {
+      if (u.endsWith('305123456')) return okFetch(nutella())(u, maxChargeUsd);
+      const fp = createApifyFetchPage({ client: throwingClient as never });
+      return { response: await fp(u, maxChargeUsd), provider: null };
+    };
+    const res = await collectTescoApify('renewal', 10, baseDeps(sb, fetch, { assessOptions: { runModel: aiRunner('verified_exact') as never } }));
+    expect(res.accepted).toBe(0);
+    expect(res.stopped).not.toBe('lease_lost');
+    expect(res.stopped).toBeTruthy();
+  });
+
   it('RENEWAL: an unknown finalise failure still aborts (fail closed)', async () => {
     const { sb } = makeFakeSb({ mappings: [mapping()], latest: [{ store_product_id: U, observed_at: '2026-10-01T00:00:00Z', price: 3.5 }],
       receipts: [{ store_product_id: U, outcome: 'success' }], recent: [], peers: peers(), finaliseError: 'something_unexpected' });

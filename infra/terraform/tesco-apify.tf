@@ -13,7 +13,7 @@ variable "tesco_apify_task_definition" {
   description = "Pinned family:revision of the Tesco Apify collector to schedule, e.g. smie-prod-tesco-apify-collect:13. Empty = no schedule."
   type        = string
   # Version-controlled production pin (bump together with a new image).
-  default = "smie-prod-tesco-apify-collect:24"
+  default = "smie-prod-tesco-apify-collect:25"
 }
 
 # Monthly renewal spend cap (campaign tesco-renewal-YYYY-MM). Passed to the collector as APIFY_BUDGET_USD and enforced
@@ -167,6 +167,10 @@ locals {
           { name = "APIFY_RECOVER_MAX_BATCHES", value = "20" },
           # Explicit (was the script default of 20): the hard monthly cap, from var.tesco_renewal_monthly_cap_usd.
           { name = "APIFY_BUDGET_USD", value = tostring(var.tesco_renewal_monthly_cap_usd) },
+          # 6 Dec 2026: fresh Tesco evidence for unpriced Tesco offers in approved pairs before the 14-day suspension
+          # (71 pairs suspended for evidence age, all on the Tesco side). Status rules unchanged; see tesco-pair-evidence-refresh.ts.
+          { name = "APIFY_PAIR_REFRESH_DAYS", value = "10" },
+          { name = "APIFY_PAIR_REFRESH_MAX_BATCHES", value = "4" },
         ]
       }
     ]

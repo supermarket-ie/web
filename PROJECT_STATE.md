@@ -6,6 +6,33 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 6 December 2026 — Collector fix, identity-failure classification, pair-evidence refresh, catalogue expansion
+
+**Reliability.** 3–6 Dec renewal runs all completed except **4 Dec 15:40Z**: an Apify 502 mid-batch paused the gate (transport safeguard, lease released), the staged items then reported `lease_lost`, which overwrote the transport stop, so the script started another batch into the paused gate and exited `apify_gate_unavailable` (15 unfinalised items, renewed next day). Fix: `finalise_lease_lost` keeps an earlier stop reason (`src/lib/tesco-apify-collection.ts`; regression test "transport pause keeps its stop reason"). 6 Dec 15:40Z run: 635 of 650 renewed, 0 expiring within 48 h; renewal ledger $3.60 of $50.
+- The SNS email subscription (ops recipient) was never confirmed and AWS dropped it after 3 days; alarms currently notify nobody. Re-created on the next `tofu apply`; the recipient must confirm the AWS email.
+
+**94 distinct deterministic identity holds** (3 Dec approval runs; "103" double-counted 9). `src/lib/tesco-held-classify.ts` (+ tests) classifies each from the held SKU's own Tesco page and the Dunnes/SuperValu offers on the same record, using the existing enrichment comparison plus symmetric variant words, brands from titles when the brand field is empty (known-brand lexicon, prefix only), and a catalogue lookup for the same product's Tesco SKU. Dossier: `scripts/tesco-held-dossier.ts`; runner `scripts/tesco-held-classify.ts` (both read-only).
+
+| Root cause | Count |
+|---|---:|
+| Generic record grouping different products (Dunnes vs SuperValu are different brands) | 27 |
+| Variant / formulation differs (e.g. Mr Muscle Foamer vs Gel) | 17 |
+| No regular price on the Tesco page (temporary) | 16 |
+| Insufficient title evidence (brand or pack not stated) | 15 |
+| Pack differs or missing | 12 |
+| Wrong Tesco SKU on the record (own-label Tesco SKU on a branded record) | 7 |
+| All three retailers agree, record wrong | 0 |
+
+- 4 of the 7 have the same branded product's Tesco SKU in the catalogue, unowned in production: Schwartz Smoked Paprika 40g 268589451, Lakeshore Toasted Sesame Oil 250ml 308855726, Oxo Beef Stock 12 Pack 71g 254881051, Schwartz Mild Chilli Powder 38g 257505263. **Blocked by policy:** `detach_tesco_offer` refuses own-label offers and `onboard_barcode_tesco_offer` refuses a target that already has a Tesco offer, so the wrong own-label offer can neither move nor be joined by the correct SKU. Needs an owner decision (own-label detach onto its own record), not a workaround.
+- **Defect found:** an embedded `latest_prices(...)` resource on `store_products` joins the view by PRODUCT, not by offer, and returns another retailer's row. `tesco-held-dossier.ts` reads prices by offer id. `scripts/tesco-held-enrichment-review.ts` still uses the embed and its freshness flags are unreliable.
+
+**29 distinct first-price peer holds** ("58" double-counted). None lacks a fresh peer price: all 29 have fresh Dunnes and SuperValu prices; the peer check rejects a peer as a different product. In 26 of 29 the Tesco offer already has an ACTIVE machine-approved exact pair (18 with both Dunnes and SuperValu). Causes: SuperValu multipack titles `N Pack (M g)` read as total M (14; ambiguous in general: Yakult 8 Pack (65 ml) is per unit, Weetabix 24 Pack (430 g) is total), accents dropped by `normalized()` (Niño → "ni o"; Sicín Sásta, Saclà) and company-name brand forms (Ballymaloe Foods, Carroll's of Tullamore, John McCambridge) (11), word order/abbreviation (4). Changing the first-price peer check is an identity-safeguard change: proposal only, not applied.
+
+**Pair approvals 1,883 (2 Dec) → 1,823 (6 Dec 13:10Z).** Of 1,908 positive pairs: 71 `suspended_no_recent_evidence`, 11 `suspended_sku_changed`, 3 `suspended_identity_changed`. All 71 stale sides were Tesco offers with no current price (never renewed; outside the 7-day lapsed window; first-price needs both peers). Targeted ordinary collection of the 45 proven ones (`:24`, 2 batches, growth ledger): **17 prices accepted**, 28 held (9 AI uncertain, 7 generic record, 5 measure, 3 unavailable, 1 product type, 1 brand); fresh pages restored **45 pairs to active**, 1 more pair moved to `suspended_identity_changed`. 1,867 active at 18:50Z. The 26 unproven ones: targeted evidence capture.
+- **Systematic fix (this PR):** `src/lib/tesco-pair-evidence-refresh.ts` + `APIFY_PAIR_REFRESH_DAYS` (schedule: 10) / `APIFY_PAIR_REFRESH_MAX_BATCHES` (4) in renewal runs: one fresh Tesco page for unpriced Tesco offers in active or evidence-suspended pairs whose Tesco evidence is older than 10 days (proven: ordinary targeted expansion; unproven: evidence-only capture). Pairs suspended for identity or SKU changes are never targeted. The status function still decides. Collector pin `:24` → `:25`.
+
+**Catalogue expansion (campaign `tesco-catalogue-20261115`, $50):** new departments acquired 6 Dec: Frozen 945 ($1.69), Bakery 678 ($1.21), Household 1,353 ($2.42), Baby & Toddler 763 ($1.37), Pets 590 ($1.06; dataset recovered from the charged run after a download failure). Health & Beauty failed before starting (no charge) and was retried. Probes $0.063. `drinks/all` returned Fresh Food items (wrong slug) and was skipped. 2,693 branded, GTIN-bearing SKUs not in the catalogue → governed barcode capture at Dunnes/SuperValu (`catalogue-capture-loop-20261206.sh`) → onboarding (`barcode-onboard-v1`).
+
 ## 3 December 2026 00:45Z — $50 cap live; first-price pipeline run; digest egress measured; lapsed holds categorised
 
 **Applied (#466, main 1f13eb6):** both renewal schedules (03:40Z `smie-prod-tesco-renewal-daily`, 15:40Z `smie-prod-tesco-renewal-retry`) run `smie-prod-tesco-apify-collect:24` with `APIFY_BUDGET_USD=50`; usage alarms $25 / $40. SNS email subscription to the ops recipient is **PendingConfirmation**: no alarm email is delivered until the recipient confirms the AWS message. The first scheduled runs on `:24` (3 Dec 03:40Z and 15:40Z) were NOT yet observed at the time of writing.
