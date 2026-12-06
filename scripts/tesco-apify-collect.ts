@@ -21,9 +21,13 @@
 //   APIFY_LEASE_WAIT_MINUTES = wait up to N minutes (max 360) for the collector lease instead of failing (default 0)
 //   APIFY_RECOVER_LAPSED_DAYS = renewal runs also recover proven prices that lapsed within N days (default 0 = off)
 //   APIFY_RECOVER_MAX_BATCHES = batches for that recovery pass (default 20, max 40)
+//   APIFY_PAIR_REFRESH_DAYS = renewal runs also capture fresh Tesco evidence for unpriced Tesco offers in approved pairs
+//                             whose Tesco evidence is older than N days (default 0 = off; pairs suspend at 14)
+//   APIFY_PAIR_REFRESH_MAX_BATCHES = batches per kind for that pass (default 4, max 20)
 import { createClient } from '@supabase/supabase-js';
 import { collectTescoApify, parseTargetIds, type ApifyCollectionResult } from '../src/lib/tesco-apify-collection';
 import { loadLapsedRecovery } from '../src/lib/tesco-lapsed-recovery';
+import { loadPairEvidenceTargets } from '../src/lib/tesco-pair-evidence-refresh';
 import { readFileSync } from 'node:fs';
 import { planRecoveryQueue, type RecoveryPlan } from '../src/lib/tesco-recovery-queue';
 import { prepareFirstPriceApprovals } from '../src/lib/tesco-first-price-approval';
@@ -240,6 +244,34 @@ async function main() {
         held: result.held, unavailable: result.unavailable, evidenceRecorded: result.evidenceRecorded, stopped: result.stopped, spentUsd: result.spentUsd }));
       if (result.stopped === 'lease_lost') continue;
       if (result.stopped) break;
+    }
+  }
+
+  // PAIR-EVIDENCE REFRESH (APIFY_PAIR_REFRESH_DAYS, renewal runs only; default off): a Tesco offer in an approved exact
+  // pair but WITHOUT a current price is never renewed, so its evidence ages past 14 days and the pair is suspended. One
+  // fresh page each: PROVEN offers through ordinary targeted expansion (full identity path; a price is written only if it
+  // passes), UNPROVEN offers through evidence-only capture (selector rules unchanged: both fresh peers, no price write).
+  // The pair status function then decides from the new evidence; identity/SKU changes stay suspended (sticky).
+  const refreshDays = Math.max(0, Math.min(13, Number(process.env.APIFY_PAIR_REFRESH_DAYS ?? 0) || 0));
+  if (mode === 'renewal' && refreshDays > 0) {
+    const t = await loadPairEvidenceTargets(sb, refreshDays);
+    console.log(JSON.stringify({ event: 'pair_evidence_refresh_selected', days: refreshDays, pairs: t.pairs, proven: t.proven.length, unproven: t.unproven.length }));
+    const refreshMax = Math.max(1, Math.min(20, Number(process.env.APIFY_PAIR_REFRESH_MAX_BATCHES ?? 4)));
+    for (const [kind, ids, refreshMode] of [['proven', t.proven, 'expansion'], ['unproven', t.unproven, 'evidence']] as const) {
+      for (let b = 0; b < refreshMax && ids.length; b += 1) {
+        await reconcileOutstandingReservations(`pair_refresh_${kind}_${b}`);
+        if (!(await providerHeadroomOk(`pair_refresh_${kind}_${b}`))) break;
+        const result = await withApifyLeaseWait(() => collectTescoApify(refreshMode, limit, {
+          sb, fetchApify, campaign, budgetUsd, perRequestUsd, allowFirstPrice: false,
+          selection: { targetIds: ids }, log: (e) => console.log(JSON.stringify(e)),
+        }), { waitMs: leaseWaitMinutes * 60_000, log: (e) => console.log(JSON.stringify({ ...e, batch: `pair_refresh_${kind}_${b}` })) });
+        batches.push(result);
+        console.log(JSON.stringify({ event: 'batch_done', batch: `pair_refresh_${kind}_${b}`, runId: result.runId, requested: result.requested,
+          accepted: result.accepted, held: result.held, unavailable: result.unavailable, evidenceRecorded: result.evidenceRecorded,
+          stopped: result.stopped, spentUsd: result.spentUsd }));
+        if (result.stopped === 'lease_lost') continue;
+        if (result.stopped) break;
+      }
     }
   }
 

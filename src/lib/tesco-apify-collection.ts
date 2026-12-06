@@ -1143,8 +1143,10 @@ export async function collectTescoApify(
         // items wrote nothing and are re-selected after the per-URL exclusion (24 Nov 2026: one lost lease
         // used to crash the whole renewal task and leave hundreds of offers to expire).
         if (/lease_lost_or_superseded/.test(message)) {
-          deps.log?.({ event: 'finalise_lease_lost', sku: s.ident.storeSku, remaining: staged.length - staged.indexOf(s) });
-          result.stopped = 'lease_lost';
+          deps.log?.({ event: 'finalise_lease_lost', sku: s.ident.storeSku, remaining: staged.length - staged.indexOf(s), priorStop: result.stopped });
+          // A transport pause earlier in this batch released the lease on purpose: keep THAT stop reason so the caller
+          // ends the run instead of starting another batch into a paused gate (4 Dec 2026: apify_gate_unavailable).
+          if (!result.stopped) result.stopped = 'lease_lost';
           break;
         }
         // A finalise refusal for THIS item (first-price approval invalid/consumed/changed; or for any write the

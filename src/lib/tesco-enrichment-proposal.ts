@@ -22,7 +22,7 @@ export type EnrichmentProposal = {
   splitInto?: Array<ProductKey & { sources: string[] }>;
 };
 
-const brandOf = (o: Offer) => {
+export const brandOf = (o: Offer) => {
   if (o.brand && !/^(?:tesco|dunnes(?: stores)?|supervalu)$/i.test(o.brand.trim())) return o.brand.trim();
   return o.brand?.trim() ?? null;
 };
@@ -50,8 +50,8 @@ export function variantsAgree(a: Offer, b: Offer, canonicalName: string, brand: 
   const wa = words(variantOf(a.name, brand)), wb = words(variantOf(b.name, brand)), wc = words(canonicalName);
   return wa.size > 0 && wb.size > 0 && [...wa].every(w => wb.has(w) || wc.has(w)) && [...wb].every(w => wa.has(w) || wc.has(w));
 }
-const keyOf = (o: Offer): ProductKey => ({ brand: brandOf(o), pack: packLabel(declaredPack(o.name).total), variant: variantOf(o.name, brandOf(o)) });
-const sameProduct = (a: Offer, b: Offer) => {
+export const keyOf = (o: Offer): ProductKey => ({ brand: brandOf(o), pack: packLabel(declaredPack(o.name).total), variant: variantOf(o.name, brandOf(o)) });
+export const sameProduct = (a: Offer, b: Offer) => {
   const ka = keyOf(a), kb = keyOf(b);
   const brandAgree = ka.brand && kb.brand ? sameBrand(ka.brand, kb.brand)
     : (` ${normalized(b.name)} `).includes(` ${normalized(ka.brand ?? '~')} `) || (` ${normalized(a.name)} `).includes(` ${normalized(kb.brand ?? '~')} `);
