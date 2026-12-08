@@ -11,6 +11,7 @@
 // Env: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APPLY, LIMIT (approvals per run), CAPTURE, CAPTURE_LIMIT.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { captureOfferEvidence, closeEvidenceRuns, retainEvidence, type EvidenceOffer } from '../src/lib/pair-evidence';
+import { expectedCaptureTitle } from '../src/lib/pair-evidence-title';
 import { readPairStatusRows } from '../src/lib/pair-status-read';
 import { evaluateMachinePair, MACHINE_FRESHNESS_DAYS, MACHINE_POLICY_VERSION, MACHINE_REVIEW_POLICY_VERSION, type MachineSide } from '../src/lib/machine-pair-approval';
 
@@ -158,8 +159,10 @@ async function main() {
   async function captureStage() {
     // Associated, mapped non-Tesco offers whose newest direct capture is missing or older than CAPTURE_MAX_AGE_DAYS.
     const fresh = now - CAPTURE_MAX_AGE_DAYS * 86400000;
-    const obs = await byIds(sb, assoc.map(a => a.gtin), c => sb.from('retailer_barcode_observations').select('gtin,store,resolved_sku,result_items,observed_at')
-      .in('gtin', c).eq('tier', 'strong').order('observed_at', { ascending: false }));
+    // Strong AND review-tier observations: each association's expected title comes from the observation backing it
+    // (expectedCaptureTitle). The capture must still match that title exactly and be SKU-bound.
+    const obs = await byIds(sb, assoc.map(a => a.gtin), c => sb.from('retailer_barcode_observations').select('gtin,store,resolved_sku,result_items,observed_at,tier')
+      .in('gtin', c).in('tier', ['strong', 'review']).order('observed_at', { ascending: false }));
     const targets: Array<{ o: Row; title: string }> = [];
     for (const a of assoc) {
       const t = tescoById.get(a.gtin_origin_store_product_id);
@@ -167,8 +170,7 @@ async function main() {
       if (!o || targets.some(x => x.o.id === o.id)) continue;
       const newest = responses.find(r => r.store_product_id === o.id);
       if (newest && Date.parse(newest.retrieved_at) >= fresh) continue;
-      const ob = obs.find(x => x.gtin === a.gtin && x.store === a.store && String(x.resolved_sku) === String(a.resolved_sku));
-      const title = (ob?.result_items ?? []).find((i: Row) => String(i.sku) === String(a.resolved_sku))?.name;
+      const title = expectedCaptureTitle(a as Parameters<typeof expectedCaptureTitle>[0], obs as Parameters<typeof expectedCaptureTitle>[1]);
       if (title) targets.push({ o, title });
     }
     const runs: Partial<Record<EvidenceOffer['store'], string>> = {};

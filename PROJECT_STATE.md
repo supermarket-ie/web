@@ -6,6 +6,15 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 8 December 2026 — Verification regression: review-tier pairs never refreshed their Dunnes/SuperValu evidence
+
+**Finding (owner check 10:49Z: fully verified 294, down from 338).** 185 pairs left `active` since 7 Dec 12:50Z: 180 `suspended_no_recent_evidence` (Tesco–Dunnes 93, Dunnes–SuperValu 62, Tesco–SuperValu 25), 4 `suspended_sku_changed`, 1 `suspended_identity_changed`. Stale side: Dunnes 131, Tesco 47, SuperValu 4. 122 of the 135 stale Dunnes/SuperValu sides belong to `barcode-review-ai-v1` pairs.
+- All 71 stale Dunnes offers last had a product capture exactly 14 days earlier (the 23–24 Nov review-tier acceptance cohort). The daily machine-pairs capture stage (`scripts/machine-pair-approvals.ts`, CAPTURE=1) took its expected title ONLY from a strong-tier barcode observation; 63 of the 71 have only a review-tier observation, so they were never targeted, and every review-tier pair was bound to expire at 14 days. 3 more have a Dunnes title changed since the observation (exact-title capture rule: correctly held, need re-review); 5 unchanged titles (300/run cap).
+- Daily runs: 7 Dec due 132, captured 92, 40 not proven; 8 Dec due 317, attempted 300, captured 261, 39 not proven.
+- A capture is retained only if the SKU-bound product title EQUALS the expected title (`captureIdentityResponse`), and the database status rules still decide; neither changes.
+
+**Fix (this PR):** `src/lib/pair-evidence-title.ts` `expectedCaptureTitle`: a strong association uses its strong observation, an AI-accepted review association (basis `ai_review`) its review-tier observation (newest match for the same GTIN, store and SKU). No change to the 14-day window, the exact-title rule, the status function or approval policies. Deployed via the scheduled (worker) image; recovery = the existing machine-pairs run with CAPTURE=1.
+
 ## 6 December 2026 — Collector fix, identity-failure classification, pair-evidence refresh, catalogue expansion
 
 **Reliability.** 3–6 Dec renewal runs all completed except **4 Dec 15:40Z**: an Apify 502 mid-batch paused the gate (transport safeguard, lease released), the staged items then reported `lease_lost`, which overwrote the transport stop, so the script started another batch into the paused gate and exited `apify_gate_unavailable` (15 unfinalised items, renewed next day). Fix: `finalise_lease_lost` keeps an earlier stop reason (`src/lib/tesco-apify-collection.ts`; regression test "transport pause keeps its stop reason"). 6 Dec 15:40Z run: 635 of 650 renewed, 0 expiring within 48 h; renewal ledger $3.60 of $50.
