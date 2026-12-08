@@ -6,6 +6,28 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 8 December 2026 11:30Z — Regression recovered; new retailer coverage pipeline
+
+- **Released #470** on the worker image `548af14-prod` (`smie-prod-scheduled:22`, SQS consumer); web stays `1681354-prod`; collector stays `:25`.
+- **Recovery run** (machine pairs, CAPTURE=1, CAPTURE_LIMIT=400, one-off): 260 due, 209 captured, 51 not proven. **120 pairs `suspended_no_recent_evidence` → `active`** (fresh SKU-bound captures; status rules unchanged), 3 new approvals, 17 app approvals refused by the database brand rule (see `docs/proposals/tesco-identity-decisions-20261206.md` §3). Active 1,864 → **1,987**. **Fully verified three-store 294 → 334** (338 on 7 Dec).
+- Still `suspended_no_recent_evidence`: 86 pairs. Stale sides: 73 unpriced Tesco (all unproven, no comparison impact), 9 unpriced Dunnes/SuperValu, 6 priced Dunnes whose captures are refused (3 confirmed Dunnes title changes, e.g. "Magnum Ice Cream Sticks Mint 3x 100 ml" → "Magnum Mint Ice Cream Sticks 3x 100 ml"): need re-review, not a looser rule.
+
+**Retailer coverage pipeline (policy `barcode-onboard-v1`, 23 Nov procedure):**
+
+| Step | Frozen/Bakery/Household/Baby/Pets (7 Dec) | Health & Beauty (8 Dec) |
+|---|---|---|
+| Candidates (branded, GTIN, not in catalogue) | 2,693 (2,647 captured) | 2,621 (all captured) |
+| Onboarded (new records) | 158 (23 strong at both retailers) | 107 (13 at both) |
+| SuperValu attach (`barcode-repair-v1`) | 75 attached, priced 75/75 | 40 attached, pricing queued |
+| Tesco evidence (self-evidence route) | 158 pages | 107, running |
+| Dunnes attach (`dunnes-barcode-renewal` attach) | 82 confirmed and priced, 18 held (pack/multipack/title words) | next |
+| Approve | 20 both-peer candidates → **19 approved** | next |
+
+- One-off schedule **`smie-prod-tesco-first-price-20261208`** at `at(2026-12-08T14:20:00)` UTC (outside Terraform; deletes itself): collector `:25`, expansion + `APIFY_ALLOW_FIRST_PRICE=1`, the 19 approved offers, lease wait 60 min. A first attempt at 11:20Z requested nothing: the evidence pages were < 24 h old (per-URL exclusion).
+- **Gap-cohort barcode observations:** 166 of the 167 three-priced but never-paired products had a GTIN on their own Tesco page (134 lacked `store_products.gtin`). Governed capture → 88 strong observations inserted (59 Dunnes, 29 SuperValu; append-only) → associations 1,897 → 2,208 (with onboarding).
+- **Spend (8 Dec 11:30Z):** renewal $4.65 of $50 (Dec); growth $12.44 of $50; catalogue $25.78 of $50; Apify account cycle reset 8 Dec: $0.99 of $80.
+- **Alert email:** still PendingConfirmation (recipient must confirm).
+
 ## 8 December 2026 — Verification regression: review-tier pairs never refreshed their Dunnes/SuperValu evidence
 
 **Finding (owner check 10:49Z: fully verified 294, down from 338).** 185 pairs left `active` since 7 Dec 12:50Z: 180 `suspended_no_recent_evidence` (Tesco–Dunnes 93, Dunnes–SuperValu 62, Tesco–SuperValu 25), 4 `suspended_sku_changed`, 1 `suspended_identity_changed`. Stale side: Dunnes 131, Tesco 47, SuperValu 4. 122 of the 135 stale Dunnes/SuperValu sides belong to `barcode-review-ai-v1` pairs.
