@@ -114,6 +114,8 @@ export type FirstPriceApproval = { id: string; identityFingerprint: string };
 export type ApifyPeer = {
   id: string; store: string; store_product_name: string; brand: string | null;
   gtin: string | null; store_sku: string; observed_at: string; price: number;
+  // ACTIVE strong-tier barcode-exact-v1 pair between the Tesco mapping and this peer (attachFreshPeers).
+  strongExactPair?: boolean;
 };
 
 export type ApifyFetchResult = { response: TescoPageResponse; provider: ApifyProviderIdentity | null };
@@ -339,6 +341,7 @@ export async function selectApifyMappings(
   // Any read error = no pair support (fail closed), logged once.
   type PairLink = { link: VerifiedLink; otherOffer: string };
   const pairLinks = new Map<string, PairLink[]>();
+  const strongPairs = new Set<string>();
   const otherProduct = new Map<string, string>();
   try {
     const active = new Set<string>();
@@ -346,6 +349,10 @@ export async function selectApifyMappings(
     const statusRows = await readPairStatusRows(sb, true);
     if (statusRows === null) throw new Error('current_pair_review_status missing');
     for (const r of statusRows) if (r.status === 'active') active.add(`${r.left_offer_id}|${r.right_offer_id}`);
+    // Strong-tier machine pairs only (review-tier barcode-review-ai-v1 never qualifies), both orientations.
+    for (const r of statusRows) if (r.status === 'active' && r.reviewer === 'machine:barcode-exact-v1') {
+      strongPairs.add(`${r.left_offer_id}|${r.right_offer_id}`); strongPairs.add(`${r.right_offer_id}|${r.left_offer_id}`);
+    }
     const latest = new Map<string, Record<string, unknown>>();
     if (active.size) for (let offset = 0; ; offset += 1000) {
       const { data, error } = await sb.from('retailer_offer_pair_reviews')
@@ -382,6 +389,7 @@ export async function selectApifyMappings(
     }
   } catch (e) {
     pairLinks.clear();
+    strongPairs.clear();
     console.warn('[tesco-apify] pair-approval support unavailable; collecting without it', { message: e instanceof Error ? e.message : String(e) });
   }
   // The pair link for one Tesco mapping, or null (no pair, another SKU, a moved offer, or contradictory GTINs).
@@ -495,7 +503,7 @@ export async function selectApifyMappings(
   // quantity/pack) through independentExactIdentity — the cross-retailer
   // evidence the identity rules are designed to use. Only priced peers inside
   // the freshness window qualify; capped to one per store (freshest).
-  await attachFreshPeers(sb, selected);
+  await attachFreshPeers(sb, selected, strongPairs);
   return selected;
 }
 
@@ -608,7 +616,7 @@ export async function loadFreshPeerOffers(sb: SupabaseClient, productIds: string
   return out;
 }
 
-export async function attachFreshPeers(sb: SupabaseClient, mappings: ApifyMapping[]): Promise<void> {
+export async function attachFreshPeers(sb: SupabaseClient, mappings: ApifyMapping[], strongPairs: Set<string> = new Set()): Promise<void> {
   if (!mappings.length) return;
   const byProduct = new Map<string, ApifyPeer[]>();
   for (const { product_id: pid, ...peer } of await loadFreshPeerOffers(sb, [...new Set(mappings.map(m => m.product_id))])) {
@@ -622,7 +630,7 @@ export async function attachFreshPeers(sb: SupabaseClient, mappings: ApifyMappin
     for (const p of all.sort((a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at))) {
       if (!byStore.has(p.store)) byStore.set(p.store, p);
     }
-    m.peers = [...byStore.values()];
+    m.peers = [...byStore.values()].map(p => ({ ...p, strongExactPair: strongPairs.has(`${m.id}|${p.id}`) }));
   }
 }
 

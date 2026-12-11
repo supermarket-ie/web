@@ -16,7 +16,10 @@ export type ReentryEvidence = {
     parsed: { products: TescoCollectedProduct[]; listing: unknown } };
   sourceRun: { status: string; finished_at: string | null };
   peers: { id: string; store: string; store_product_name: string; brand: string | null;
-    gtin: string | null; store_sku: string; observed_at: string; price: number }[];
+    gtin: string | null; store_sku: string; observed_at: string; price: number;
+    // True only when THIS Tesco offer and THIS peer offer have an ACTIVE strong-tier `barcode-exact-v1` exact pair
+    // (current_pair_review_status: unchanged SKU and identity, evidence within 14 days). Review-tier pairs never set it.
+    strongExactPair?: boolean }[];
   proven: boolean; freshTesco: boolean; pending: boolean; recentAttempt: boolean;
   // FIRST-PRICE onboarding (migration 20261113090000): a mapping with NO prior
   // success receipt, assessed for a single-use, evidence-bound approval. It may
@@ -102,7 +105,9 @@ function reentryEvidenceSqlWithRefs(storeIdSql: string, sourcePageSql: string, o
 }
 
 export function normalized(input: string | null | undefined) {
-  return (input ?? '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // NFKD + strip combining marks (owner-approved 11 Dec 2026): "Niño" -> "nino", "Saclà" -> "sacla". Before, NFKC kept the
+  // accented letter and the ASCII filter turned it into a space ("ni o"), so accented brands never matched.
+  return (input ?? '').normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 function sameBrand(a: string, b: string) {
   // Retailer structured brands vary in separator spacing (7UP / 7 UP).
@@ -370,10 +375,55 @@ export function firstPricePeerReasons(source: TescoCollectedProduct, peer: Reent
   if (!peer.observed_at || !(Number(peer.price) > 0)) reasons.push('peer_not_fresh');
   return reasons;
 }
+// PAIR-SUPPORTED peer reasons (owner-approved 11 Dec 2026, docs/proposals/tesco-identity-decisions-20261206.md section 2).
+// Only for a peer with an ACTIVE strong-tier barcode-exact-v1 pair with this Tesco offer (the retailer's own search
+// resolved the same GTIN to this SKU, and the pair status confirms unchanged SKU and identity within 14 days), these
+// FORM-only reasons are reconciled, each under its own condition:
+//   peer_title_unsupported  title wording differs ("Figrolls" vs "Fig Rolls")
+//   peer_brand_conflict     the brands share a name: equal ignoring punctuation/spaces/accents, or one's words are all in
+//                           the other's ("Ballymaloe" / "Ballymaloe Foods", "McCambridge" / "John McCambridge")
+//   peer_pack_conflict      ONLY the SuperValu "N Pack (M unit)" form, where N equals Tesco's count and N x M equals
+//                           Tesco's explicitly stated total ("4 Pack (420 g)" vs "4 X 420G"). Any other difference stays.
+//   peer_pack_missing       the peer states the same count but no measure ("5 Pack" vs "5x17g")
+// Variant, formulation, pack-count, barcode and freshness reasons are NEVER reconciled. The deterministic gate, the AI
+// verdict and the single-use approval still apply to every first price.
+const brandWords = (b: string) => new Set(normalized(b.replace(/([a-z])['’]([a-z])/gi, '$1$2')).split(' ').filter(Boolean));
+function brandFormsAgree(a: string, b: string) {
+  const ka = normalized(a).replaceAll(' ', ''), kb = normalized(b).replaceAll(' ', '');
+  if (ka && ka === kb) return true;
+  const wa = brandWords(a), wb = brandWords(b);
+  if (!wa.size || !wb.size) return false;
+  const [small, big] = wa.size <= wb.size ? [wa, wb] : [wb, wa];
+  return [...small].every(w => big.has(w));
+}
+const UNIT_FACTOR: Record<string, [string, number]> = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000] };
+function supervaluPerUnitPackMatches(peerName: string, source: TescoCollectedProduct) {
+  const m = peerName.toLowerCase().match(/\b(\d+)\s*pack\s*\(\s*(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\s*\)/);
+  if (!m) return false;
+  const tesco = declaredPack(source.name);
+  const [unit, f] = UNIT_FACTOR[m[3]];
+  const n = Number(m[1]), each = Number(m[2].replace(',', '.')) * f;
+  if (!tesco.countExplicit || tesco.units !== n || !tesco.total) return false;
+  const total = Math.round(n * each * 1000) / 1000;
+  return tesco.total === `${unit}:${total}`;
+}
+export function pairSupportedPeerReasons(source: TescoCollectedProduct, peer: ReentryEvidence['peers'][number], reasons: string[]): string[] {
+  if (peer.strongExactPair !== true) return reasons;
+  const tesco = declaredPack(source.name), other = declaredPack(peer.store_product_name);
+  return reasons.filter(r => {
+    if (r === 'peer_title_unsupported') return false;
+    if (r === 'peer_brand_conflict') return !(source.brand && peer.brand ? brandFormsAgree(source.brand, peer.brand)
+      : !!source.brand && brandFormsAgree(source.brand, peer.store_product_name.split(/\s+/).slice(0, brandWords(source.brand).size + 1).join(' ')));
+    if (r === 'peer_pack_conflict') return !supervaluPerUnitPackMatches(peer.store_product_name, source);
+    if (r === 'peer_pack_missing') return !(tesco.countExplicit && other.countExplicit && tesco.units === other.units && tesco.total != null);
+    return true;
+  });
+}
 export function firstPriceCorroboration(e: ReentryEvidence, rawSource: TescoCollectedProduct) {
   const source = normaliseNetPackQuantity(rawSource);
   const stores = (e.peers ?? []).map(p => p.store).sort().join(',');
-  const perPeer = (e.peers ?? []).map(p => ({ store: p.store, id: p.id, reasons: firstPricePeerReasons(source, p) }));
+  const perPeer = (e.peers ?? []).map(p => ({ store: p.store, id: p.id, pairSupported: p.strongExactPair === true,
+    reasons: pairSupportedPeerReasons(source, p, firstPricePeerReasons(source, p)) }));
   const ok = stores === 'dunnes,supervalu' && perPeer.every(p => p.reasons.length === 0);
   return { ok, stores, perPeer };
 }
