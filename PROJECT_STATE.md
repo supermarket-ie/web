@@ -6,6 +6,26 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 12 December 2026 14:00Z — PR #472 released; migrations applied; 203-gap tranche 1: verified 332 → 395
+
+**Release.** #472 squash-merged as `5a1a489` (post-merge `validate` green); image `5a1a489-prod`.
+- Worker: `smie-prod-scheduled:23` and `smie-prod-sqs-consumer:23` (`image_tag_worker=5a1a489-prod`); web stays `1681354-prod`.
+- Collector: `smie-prod-tesco-apify-collect:26` registered from `:25` with only the image changed; both renewal schedules (03:40, 15:40 UTC) now run `:26` (this PR bumps the `tesco-apify.tf` pin; already applied with `tofu apply`). Fix B therefore takes effect from the next renewal run; its first-price effect is not yet measured.
+- Review one-off task definition `smie-prod-oneoff-review:4` (role `smie-prod-task`, Bedrock access) registered from `:3` with only the image changed. AI review runners must use this family: on `smie-prod-scheduled` (worker role) Bedrock returns `Forbidden` and every case holds as `ai_unavailable`.
+- The SNS alert email subscription was re-created by the 11 Dec worker apply and is still PendingConfirmation.
+
+**Migrations applied by the owner (ChatGPT Supabase route, 12 Dec) — do NOT reapply:** `20261212090000_machine_approval_brand_key.sql` and `20261212100000_tesco_own_label_detach.sql`, both recorded in migration history. Verified read-only: `brand_key` gives colmans/colmans, abrakebabra/abrakebabra, nescafe vs azera; `/rpc/detach_tesco_own_label_offer` is exposed.
+
+**Fix A applied:** `scripts/tesco-own-label-detach.ts` dry run then `APPLY=1` on `classified-det94.json`: 6 detached, 1 held (`not_tesco_own_label`), 0 refused; 6 `catalogue_repairs` rows of kind `detach_tesco_own_label`. Detached: Tesco Smoked Paprika 48G, Toasted Sesame Oil 250Ml, Beef Stock Cubes 10 Pack, Double Cream 250Ml, Mild Chilli Powder 50G, Fruit Shortcake Biscuits 200G. The branded records still need Tesco onboarding (Schwartz Smoked Paprika, Lakeshore Sesame Oil, Oxo Beef Stock, Avonmore Double Cream, Schwartz Mild Chilli, McVitie's Fruit Shortcake).
+
+**190 review-tier resolutions on existing offers** (`scripts/barcode-review-accept-existing.ts`, two chunks of 95 on `oneoff-review:4`, dry run then `APPLY=1`): **106 accepted**; held: structural 35, material word missing 12, material word extra 11, AI uncertain 11, AI rejected 1, AI unavailable 2, not found at review tier 4, excluded category 1; database refused 7 (`offer SKU is shared`: the retailer SKU is on more than one record). For those 7 the review observation was inserted before the refusal; no association was accepted.
+
+**Machine pair run** (`APPLY=1 CAPTURE=1`): 182 approved (Dunnes–Tesco 36, SuperValu–Tesco 85, Dunnes–SuperValu 63), 2 rejected; brand refusals fell from 17 (8 Dec) to 2, and both remaining are Nescafé vs Azera (correctly refused: parent brand vs sub-brand).
+
+**Result (cohorts 12 Dec 13:58Z):** fully verified three-retailer **332 → 395**; active approvals 1,959 → 2,141; verified priced pairs 1,624 → 1,806; products with a verified priced pair 959 → 1,015. Three-priced but unverified 203 → 140; Dunnes + SuperValu priced with Tesco offer but no fresh Tesco price 502; two-retailer no third 679 (SuperValu 267, Dunnes 308, Tesco 104).
+
+**Next:** onboard the 6 branded records; resolve the 7 shared-SKU duplicates; measure fix B on the next renewal/first-price run; then the missing-Tesco-price cohort (502) and the two-retailer cohort (679).
+
 ## 11 December 2026 — Identity policy fixes (owner-approved) and the 203-product verification gap
 
 **Baseline (11 Dec 20:59Z, recomputed):** 3,896 canonical records; 535 with fresh prices at all three; **332 fully verified**; 203 three-priced but unverified; 510 with fresh Dunnes + SuperValu prices and a Tesco SKU offer but no fresh Tesco price; 671 priced at two retailers with no offer at the third (Dunnes 307, SuperValu 267, Tesco 97). Active pairs 1,960.
