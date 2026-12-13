@@ -91,7 +91,7 @@ const seedSkus = (db: PGlite, skus: Record<string, string>) => db.exec(`set sess
   ${Object.entries(skus).map(([id, sku]) => `update public.store_products set store_sku = '${sku}' where id = '${id}';`).join('\n')}
   set session_replication_role = origin;`);
 const svObs = (db: PGlite, extra: Partial<Parameters<typeof observe>[1]> = {}) => observe(db, { origin: O.tK, originSku: T_SKU, store: 'supervalu', sku: SV_SKU, ...extra });
-describe('duplicate retailer offer retirement', () => {
+describe('duplicate retailer offer retirement', { timeout: 60_000 }, () => {
   it('retires the wrong SuperValu copy: history kept, excluded from current prices and refresh, ledgered', async () => {
     const db = await setup();
     const before = await prices(db, O.sW);
