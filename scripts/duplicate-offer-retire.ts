@@ -2,7 +2,7 @@
 // DRY RUN unless APPLY=1. Plans every shared Tesco/Dunnes/SuperValu SKU with src/lib/duplicate-offer-retirement.ts,
 // writes the full plan to OUT (default duplicate-retire-plan.json) and prints a summary incl. the records that could
 // become comparable. APPLY=1 calls retire_duplicate_retailer_offer for strong-tier 'retire' plans only (STORES, LIMIT);
-// review-tier plans need an independent AI assessment and are never applied here. Dunnes/SuperValu are planned before
+// policy v1 plans strong-tier evidence only (review-tier claims are reported as refused). Dunnes/SuperValu are planned before
 // Tesco because a Tesco keeper needs its resolved Dunnes/SuperValu offer to be unshared.
 // Usage: SB_URL=.. SB_KEY=.. [APPLY=1] [STORES=dunnes,supervalu] [LIMIT=20] [OUT=plan.json] tsx scripts/duplicate-offer-retire.ts
 import { writeFileSync } from 'node:fs';
@@ -46,7 +46,7 @@ async function main() {
     for (const r of p.retire) {
       if (done >= LIMIT) break;
       const res = await fetch(`${process.env.SB_URL}/rest/v1/rpc/retire_duplicate_retailer_offer`, { method: 'POST', headers: H, body: JSON.stringify({
-        p_policy_version: RETIRE_POLICY_VERSION, p_keep_offer: p.keeper, p_retire_offer: r.offer, p_observation: r.observation, p_model: null,
+        p_policy_version: RETIRE_POLICY_VERSION, p_keep_offer: p.keeper, p_retire_offer: r.offer, p_observation: r.observation,
         p_checks: { planner: 'duplicate-offer-retirement.ts', store: p.store, sku: p.sku, tier: r.tier },
         p_reason: `Policy ${RETIRE_POLICY_VERSION}: ${p.store} SKU ${p.sku} is resolved by current barcode evidence from the keeper record only; retiring the duplicate copy.` }) });
       const body = await res.text();

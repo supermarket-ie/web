@@ -8,7 +8,7 @@ export type Observation = { id: string; gtin: string; store: 'dunnes' | 'superva
   observedAt: string; recordedAt: string; originOfferId: string | null; originSku: string };
 export type PairReview = { leftOfferId: string; rightOfferId: string; classification: string; reviewedAt: string };
 export type Plan = { store: Offer['store']; sku: string; keeper: string | null; retire: Array<{ offer: string; observation: string; tier: string }>;
-  outcome: 'retire' | 'retire_needs_ai' | 'refused'; reasons: string[] };
+  outcome: 'retire' | 'refused'; reasons: string[] };
 export type Inputs = { offers: Offer[]; observations: Observation[]; reviews: PairReview[]; liveFirstPriceApprovals: Set<string>; now?: number };
 const POSITIVE = new Set(['exact_product', 'comparable_alternative']);
 const norm = (g: string) => g.replace(/^0+/, '');
@@ -78,8 +78,9 @@ export function planRetirements(i: Inputs): Plan[] {
       if (store === 'tesco' && i.liveFirstPriceApprovals.has(d.id)) reasons.push(`first_price_approval_on_duplicate:${d.id}`);
     }
     if (reasons.length || !keeper || !evidence) { plans.push({ store, sku, keeper: keeper?.id ?? null, retire: [], outcome: 'refused', reasons: [...new Set(reasons)] }); continue; }
-    plans.push({ store, sku, keeper: keeper.id, retire: dups.map(d => ({ offer: d.id, observation: evidence!.id, tier: String(evidence!.tier) })),
-      outcome: evidence.tier === 'review' ? 'retire_needs_ai' : 'retire', reasons: [] });
+    // Policy v1 accepts STRONG-tier evidence only; review-tier claims are reported, never planned for retirement.
+    if (evidence.tier !== 'strong') { plans.push({ store, sku, keeper: keeper.id, retire: [], outcome: 'refused', reasons: ['review_tier_not_accepted'] }); continue; }
+    plans.push({ store, sku, keeper: keeper.id, retire: dups.map(d => ({ offer: d.id, observation: evidence!.id, tier: 'strong' })), outcome: 'retire', reasons: [] });
   }
   return plans;
 }

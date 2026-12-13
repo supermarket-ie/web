@@ -12,8 +12,8 @@ describe('duplicate offer retirement planner', () => {
   it('retires the copy on the record the barcode does not resolve from', () => {
     expect(plan(base, [obs('o1', {})])).toEqual([{ store: 'supervalu', sku: '1457073000', keeper: 'sK', retire: [{ offer: 'sW', observation: 'o1', tier: 'strong' }], outcome: 'retire', reasons: [] }]);
   });
-  it('review-tier evidence needs AI and is never auto-applied', () => {
-    expect(plan(base, [obs('o1', { tier: 'review' })])[0].outcome).toBe('retire_needs_ai');
+  it('review-tier evidence is not accepted by policy v1', () => {
+    expect(plan(base, [obs('o1', { tier: 'review' })])[0]).toMatchObject({ outcome: 'refused', reasons: ['review_tier_not_accepted'], retire: [] });
   });
   it('refuses when no record, or both records, claim the SKU, or evidence is stale or superseded', () => {
     expect(plan(base, [])[0].reasons).toEqual(['no_barcode_claim']);

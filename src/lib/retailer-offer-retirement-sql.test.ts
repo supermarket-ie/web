@@ -80,9 +80,9 @@ async function observe(db: PGlite, o: { origin: string; originSku: string; store
       JSON.stringify(tier === 'review' ? ['extra_words:x|'] : []), o.daysAgo ?? 1])).rows[0].id;
 }
 const asService = async <T,>(db: PGlite, fn: () => Promise<T>) => { await db.exec('set role service_role'); try { return await fn(); } finally { await db.exec('reset role'); } };
-const retire = (db: PGlite, keep: string, dup: string, obs: string, model: Record<string, unknown> | null = null) => asService(db, async () =>
-  (await db.query<{ id: string }>(`select public.retire_duplicate_retailer_offer($1, $2, $3, $4, $5::jsonb, '{"fixture":true}'::jsonb, $6) as id`,
-    [POLICY, keep, dup, obs, model ? JSON.stringify(model) : null, REASON])).rows[0].id);
+const retire = (db: PGlite, keep: string, dup: string, obs: string) => asService(db, async () =>
+  (await db.query<{ id: string }>(`select public.retire_duplicate_retailer_offer($1, $2, $3, $4, '{"fixture":true}'::jsonb, $5) as id`,
+    [POLICY, keep, dup, obs, REASON])).rows[0].id);
 const row = async (db: PGlite, id: string) => (await db.query<{ url_status: string; store_sku: string | null; product_id: string }>(
   'select url_status, store_sku, product_id from public.store_products where id = $1', [id])).rows[0];
 const prices = async (db: PGlite, id: string) => (await db.query<{ n: number }>('select count(*)::int n from public.price_observations where store_product_id = $1', [id])).rows[0].n;
@@ -96,7 +96,7 @@ describe('duplicate retailer offer retirement', { timeout: 60_000 }, () => {
     const db = await setup();
     const before = await prices(db, O.sW);
     const ev = await retire(db, O.sK, O.sW, await svObs(db));
-    expect(await row(db, O.sW)).toEqual({ url_status: 'retired', store_sku: null, product_id: P.W });
+    expect(await row(db, O.sW)).toEqual({ url_status: 'retired', store_sku: null, product_id: null });
     expect(await row(db, O.sK)).toMatchObject({ url_status: 'resolved', store_sku: SV_SKU });
     expect(await prices(db, O.sW)).toBe(before);
     const lp = (await db.query<{ store_product_id: string }>(`select store_product_id from public.latest_prices where store = 'supervalu'`)).rows.map(r => r.store_product_id);
@@ -121,10 +121,13 @@ describe('duplicate retailer offer retirement', { timeout: 60_000 }, () => {
     expect((await db.query<{ n: number }>('select count(*)::int n from public.scrape_product_receipts where store_product_id in ($1, $2)', [O.sW, O.dW])).rows[0].n).toBe(0);
     await fin(O.sK, 'supervalu', SV_SKU); await fin(O.dK, 'dunnes', DN_SKU);
     expect(await prices(db, O.sK)).toBe(3);
-    // Dunnes discovery upsert (ON CONFLICT (product_id, store)) on the wrong record cannot silently re-resolve the retired row.
-    await expect(asService(db, () => db.query(`select public.finalize_dunnes_discovery_product($1, $2, 'exact', 'Air Freshener Spray', '100777777', 'Some Spray 250ml',
-      'https://www.dunnesstoresgrocery.com/x', 1.5)`, [run, P.W]))).rejects.toThrow(/is retired/);
-    expect(await row(db, O.dW)).toMatchObject({ url_status: 'retired', store_sku: null });
+    // Dunnes discovery upsert (ON CONFLICT (product_id, store)) on the wrong record never touches the retired row: the
+    // record's slot is free, so its CORRECT Dunnes offer is created as a new row.
+    await asService(db, () => db.query(`select public.finalize_dunnes_discovery_product($1, $2, 'exact', 'Air Freshener Spray', '100777777', 'Some Spray 250ml',
+      'https://www.dunnesstoresgrocery.com/x', 1.5)`, [run, P.W]));
+    expect(await row(db, O.dW)).toEqual({ url_status: 'retired', store_sku: null, product_id: null });
+    expect((await db.query<{ store_sku: string; url_status: string }>(`select store_sku, url_status from public.store_products where product_id = $1 and store = 'dunnes'`, [P.W])).rows)
+      .toEqual([{ store_sku: '100777777', url_status: 'resolved' }]);
     await expect(asService(db, () => db.query(`update public.store_products set url_status = 'resolved', store_sku = $2 where id = $1`, [O.sW, SV_SKU]))).rejects.toThrow(/is retired/);
     await expect(asService(db, () => db.query(`update public.store_products set url_last_checked_at = now() where id = $1`, [O.sW]))).rejects.toThrow(/is retired/);
     await expect(asService(db, () => db.query(`delete from public.store_products where id = $1`, [O.sW]))).rejects.toThrow(/never deleted/);
@@ -144,7 +147,7 @@ describe('duplicate retailer offer retirement', { timeout: 60_000 }, () => {
   it('refuses ambiguous or unsupported retirements', async () => {
     const db = await setup();
     const must = async (p: Promise<unknown>, re: RegExp) => expect(p).rejects.toThrow(re);
-    await must(retire(db, O.sK, O.sW, await svObs(db, { tier: 'review' })), /verified_exact/);
+    await must(retire(db, O.sK, O.sW, await svObs(db, { tier: 'review' })), /strong-tier/);
     await must(retire(db, O.sK, O.sW, await svObs(db, { daysAgo: 15, gtin: '5011417566732' })), /14-day window/);
     const older = await svObs(db, { gtin: '5011417566749', daysAgo: 2 }); await svObs(db, { gtin: '5011417566749', daysAgo: 1, outcome: 'not_found', sku: null });
     await must(retire(db, O.sK, O.sW, older), /supersedes/);
@@ -185,7 +188,7 @@ describe('duplicate retailer offer retirement', { timeout: 60_000 }, () => {
     await expect(retire(db2, O.tK, O.tK2, ok)).rejects.toThrow(/live first-price approval/);
     await db2.exec(`update public.tesco_first_price_approvals set revoked_at = now()`);
     await retire(db2, O.tK, O.tK2, ok);
-    expect(await row(db2, O.tK2)).toEqual({ url_status: 'retired', store_sku: null, product_id: P.X });
+    expect(await row(db2, O.tK2)).toEqual({ url_status: 'retired', store_sku: null, product_id: null });
     // A Tesco duplicate whose GTIN also lands on its own record is ambiguous.
     const db3 = await setup();
     await seedSkus(db3, { [O.tK2]: T_SKU, [O.sW]: '1900000001', [O.dW]: '100900001' });
@@ -197,6 +200,10 @@ describe('duplicate retailer offer retirement', { timeout: 60_000 }, () => {
     const db = await setup();
     const ev = await retire(db, O.sK, O.sW, await svObs(db));
     const restore = () => asService(db, () => db.query<{ id: string }>('select public.restore_retired_retailer_offer($1, $2) as id', [ev, REASON]));
+    // While the wrong record holds a NEW SuperValu offer, restore is refused (one offer per record and retailer).
+    const fresh = (await asService(db, () => db.query<{ id: string }>(`insert into public.store_products(product_id, store, store_sku) values ($1, 'supervalu', '1666666666') returning id`, [P.W]))).rows[0].id;
+    await expect(restore()).rejects.toThrow(/another supervalu offer/);
+    await db.query(`delete from public.store_products where id = $1`, [fresh]);
     await restore();
     expect(await row(db, O.sW)).toEqual({ url_status: 'resolved', store_sku: SV_SKU, product_id: P.W });
     expect(await prices(db, O.sW)).toBe(2);
@@ -211,8 +218,50 @@ describe('duplicate retailer offer retirement', { timeout: 60_000 }, () => {
     const obs = await svObs(db);
     for (const role of ['anon', 'authenticated']) {
       await db.exec(`set role ${role}`);
-      await expect(db.query(`select public.retire_duplicate_retailer_offer($1, $2, $3, $4, null, '{}'::jsonb, $5)`, [POLICY, O.sK, O.sW, obs, REASON])).rejects.toThrow(/permission denied/);
+      await expect(db.query(`select public.retire_duplicate_retailer_offer($1, $2, $3, $4, '{}'::jsonb, $5)`, [POLICY, O.sK, O.sW, obs, REASON])).rejects.toThrow(/permission denied/);
       await db.exec('reset role');
     }
+  });
+  it('backfills exactly one owner per active SKU (grandfathered duplicates included); service_role cannot write owners', async () => {
+    const db = await setup();
+    const owners = (await db.query<{ store: string; sku: string; offer_id: string }>('select store, sku, offer_id from public.retailer_sku_owners order by store, sku')).rows;
+    expect(owners.length).toBe(6); // 8 rows; the SuperValu and Dunnes SKUs are each held twice
+    expect(owners.find(o => o.sku === SV_SKU)!.offer_id).toBe(O.sK); // lowest id of the grandfathered pair
+    await expect(asService(db, () => db.query(`insert into public.retailer_sku_owners(store, sku, offer_id) values ('dunnes', '100000001', $1)`, [O.dX]))).rejects.toThrow(/permission denied/);
+  });
+  it('a concurrent claimant the up-front check cannot see is still refused by the owner key (race backstop)', async () => {
+    const db = await setup();
+    // State of a concurrent transaction that has CLAIMED SKU 1999999999 but whose row this transaction's snapshot does
+    // not show: an owner row exists, no visible store_products row holds the SKU.
+    await db.exec(`insert into public.retailer_sku_owners(store, sku, offer_id) values ('supervalu', '1999999999', '${O.sK}')`);
+    await expect(asService(db, () => db.query(`insert into public.store_products(product_id, store, store_sku) values ($1, 'supervalu', '1999999999')`, [P.X])))
+      .rejects.toThrow(/already owned by another offer/);
+    await expect(asService(db, () => db.query(`update public.store_products set store_sku = '1999999999' where id = $1`, [O.sW]))).rejects.toThrow(/already owned by another offer/);
+    expect((await db.query<{ n: number }>(`select count(*)::int n from public.store_products where store_sku = '1999999999'`)).rows[0].n).toBe(0);
+    // The same insert succeeds once no claim exists.
+    await asService(db, () => db.query(`insert into public.store_products(product_id, store, store_sku) values ($1, 'supervalu', '1888888888')`, [P.X]));
+    expect((await db.query<{ n: number }>(`select count(*)::int n from public.retailer_sku_owners where sku = '1888888888'`)).rows[0].n).toBe(1);
+  });
+  it('ownership moves to the remaining holder when the owner changes SKU or is retired', async () => {
+    const db = await setup();
+    const owner = async (sku: string) => (await db.query<{ offer_id: string }>('select offer_id from public.retailer_sku_owners where sku = $1', [sku])).rows[0]?.offer_id ?? null;
+    await asService(db, () => db.query(`update public.store_products set store_sku = '1777777777' where id = $1`, [O.sK]));
+    expect(await owner(SV_SKU)).toBe(O.sW); expect(await owner('1777777777')).toBe(O.sK);
+    // Dunnes: owner dK (lowest id) is the keeper; retiring dW leaves dK the owner; the duplicate's SKU never re-enters.
+    await retire(db, O.dK, O.dW, await observe(db, { origin: O.tK, originSku: T_SKU, store: 'dunnes', sku: DN_SKU }));
+    expect(await owner(DN_SKU)).toBe(O.dK);
+  });
+  it('freezes the price history of a retired offer: no value, timestamp, re-point or delete changes', async () => {
+    const db = await setup();
+    await retire(db, O.sK, O.sW, await svObs(db));
+    const svc = (sql: string, args: unknown[] = []) => asService(db, () => db.query(sql, args));
+    await expect(svc(`update public.price_observations set price = 0.01 where store_product_id = $1`, [O.sW])).rejects.toThrow(/frozen/);
+    await expect(svc(`update public.price_observations set observed_at = now() where store_product_id = $1`, [O.sW])).rejects.toThrow(/frozen/);
+    await expect(svc(`update public.price_observations set store_product_id = $2 where store_product_id = $1`, [O.sW, O.sK])).rejects.toThrow(/frozen/);
+    await expect(svc(`update public.price_observations set store_product_id = $2 where store_product_id = $1`, [O.sK, O.sW])).rejects.toThrow(/cannot receive prices/);
+    await expect(svc(`delete from public.price_observations where store_product_id = $1`, [O.sW])).rejects.toThrow(/frozen/);
+    expect(await prices(db, O.sW)).toBe(2);
+    await svc(`update public.price_observations set price = 3.6 where store_product_id = $1 and price = 3.5`, [O.sK]); // the keeper is unaffected
+    expect((await db.query<{ n: number }>(`select count(*)::int n from public.price_observations where store_product_id = $1 and price = 3.6`, [O.sK])).rows[0].n).toBe(1);
   });
 });
