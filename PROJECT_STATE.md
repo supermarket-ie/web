@@ -6,6 +6,19 @@
   The old `/Users/paulkinlay/Dropbox/Mac/Documents/Projects/web` no longer exists, and shell calls that default to it hang. Quote the path: it contains spaces and parentheses.
 - Private operator helpers (never committed): `~/smie-private/sv-tesco-pilot-20261117/`.
 
+## 13 December 2026 15:30Z — First-price tranche (verified 395 → 435); duplicate-offer retirement PR (migration 20261213090000 NOT applied)
+
+**Fix B measured (collector `:26` vs `:25`, same 137 unproven offers with fresh evidence, approve-mode dry runs):** 41 vs 20 approvable; peer holds 28 → 7. The 21 extra are all genuine (accents: Blanco Niño, Sicín Sásta, Saclà; brand forms: Ballymaloe / Ballymaloe Foods; SuperValu "N Pack (M unit)" multipacks). 41 approvals recorded, then targeted expansion (`APIFY_ALLOW_FIRST_PRICE=1`): **41/41 accepted**, growth campaign $12.52 of $50. 40 of the 41 already had all three pairs active → **verified 395 → 435**.
+
+**Missing-Tesco-price cohort (504 on 12 Dec, Dunnes + SuperValu fresh, Tesco offer with SKU, no fresh Tesco price; the owner's 606 = these + 102 with no Tesco offer):** unproven with fresh evidence 137 (→ the 41 above; the rest deterministic holds: generic canonical 31, own-label/brand 19+, unavailable 13, AI 8); proven but lapsed > 14 days 201 (re-collection reaches only receipts ≤ 37 days: one-off renewal with `APIFY_RECOVER_LAPSED_DAYS=30` on 13 Dec, 48 lapsed requested, 5 accepted, 43 held on identity; verified 435 → 436); **Tesco SKU shared 147**; URL failed 8; stale/no evidence 9.
+
+**Other 12 Dec work:** 2 of 6 branded Tesco offers onboarded after the own-label detaches (Schwartz Smoked Paprika 40g, Lakeshore Toasted Sesame Oil 250ml); held: Schwartz Mild Chilli (the record's SuperValu offer is "Chilli Powder Hot" — wrong association), Oxo 12 cubes (review tier only); Avonmore Double Cream 229ml and McVitie's Fruit Shortcake are not in any Tesco catalogue file held. Gap (140): 4 more review-tier acceptances, 14 strong observations refreshed; 30 sides are not found by GTIN at the retailer; the largest machine hold is `sku_shared` (37 pairs).
+- AI review runners must use task definition `smie-prod-oneoff-review` (`:4` = `5a1a489-prod`); the worker role gets Bedrock `Forbidden`. Helper `run-tesco.sh` now defaults to collector `:26` (`TESCO_REV` overrides).
+
+**Duplicate retailer offers (PR, migration `20261213090000_retailer_offer_retirement.sql` NOT applied; design `docs/proposals/duplicate-offer-retirement-20261213.md`):** 397 shared SKUs (Dunnes 57, SuperValu 64, Tesco 276). Retirement = `url_status 'retired'` + `store_sku` null (row, history and evidence kept; before-state in append-only `retailer_offer_retirement_events`), triggers freeze retired rows, refuse prices to them and refuse NEW duplicates; `restore_retired_retailer_offer` is the rollback. Owner identification by current (≤ 14-day) barcode evidence from the keeper record; ambiguous cases and positive pair decisions refused. Dry run: 10 excess rows plannable now (4 strong, 6 review-tier needing AI — 6 of the 7 refusals of 12 Dec); 343 SKUs have no current barcode claim and 35 claims are stale → next is read-only barcode capture per copy, then re-plan. No repair has been executed. Preflight the production `store_products` constraints before applying (the migration aborts if a `url_status` CHECK exists). A partial unique index on active `(store, store_sku)` can only follow once no duplicates remain.
+
+**Still open:** SNS alert email PendingConfirmation (recipient must click the AWS link).
+
 ## 12 December 2026 14:00Z — PR #472 released; migrations applied; 203-gap tranche 1: verified 332 → 395
 
 **Release.** #472 squash-merged as `5a1a489` (post-merge `validate` green); image `5a1a489-prod`.
