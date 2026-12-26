@@ -35,6 +35,8 @@ export type ProductPrice = {
   freshness_state: 'fresh';
 };
 
+const LATEST_PRICE_COLUMNS = 'store_product_id, canonical_product_id, canonical_name, category, store, price, was_price, on_promotion, store_product_name, store_sku, store_url, observed_at, source, relationship_type, freshness_state';
+
 let _priceCache: ProductPrice[] | null = null;
 let _priceCacheAt = 0;
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -83,7 +85,7 @@ export async function getAllLatestPrices(options: { bypassCache?: boolean } = {}
         'latest_prices.all_current_prices',
         () => supabaseAdmin
           .from('latest_prices')
-          .select('store_product_id, canonical_product_id, canonical_name, category, store, price, was_price, on_promotion, store_product_name, store_sku, store_url, observed_at, source, relationship_type, freshness_state')
+          .select(LATEST_PRICE_COLUMNS)
           .order('canonical_product_id')
           .order('store')
           .range(from, from + 999),
@@ -154,4 +156,35 @@ export function filterToMain3(grouped: ReturnType<typeof groupByProduct>) {
     if (hasAll3) filtered.set(name, data);
   }
   return filtered;
+}
+
+/**
+ * Validated current prices for a small, fixed set of canonical products (all retailers), read from the same
+ * `latest_prices` trust boundary as getAllLatestPrices. It exists so a page showing a handful of products does
+ * not read and paginate the whole catalogue. It fails closed: any database error throws, and it is never
+ * a fallback to raw price observations. The caller owns caching.
+ */
+export async function getLatestPricesForProducts(canonicalProductIds: string[]): Promise<ProductPrice[]> {
+  const ids = [...new Set(canonicalProductIds)].filter(Boolean);
+  if (!ids.length) return [];
+  const { data, error } = await withSupabaseRetry(
+    'latest_prices.selected_products',
+    () => supabaseAdmin
+      .from('latest_prices')
+      .select(LATEST_PRICE_COLUMNS)
+      .in('canonical_product_id', ids)
+      .order('canonical_product_id')
+      .order('store')
+      .range(0, 999),
+  );
+  if (error) throw new Error(`latest_prices query failed: ${error.message ?? 'unknown database error'}`);
+  const seen = new Set<string>();
+  const results: ProductPrice[] = [];
+  for (const row of (data ?? []) as unknown as ProductPrice[]) {
+    const key = `${row.canonical_product_id}::${row.store}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    results.push(row);
+  }
+  return results;
 }

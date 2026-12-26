@@ -5,13 +5,16 @@ import { dunnesPackSignature } from './dunnes-discovery';
 import { WEEKLY_STORES, type WeeklyStore } from './weekly-shop';
 import { classifyOfferGroup, differentPack, normalizedUnitPrice, type PairReview } from './comparison-policy';
 
+/** Trusted prices older than this are never shown as current (same rule as the weekly shop). */
+export const SHOP_PRICE_MAX_AGE_MS = 7 * 86400000;
+
 export function buildShopCatalogue(prices: ProductPrice[], now = Date.now(), reviews: PairReview[] = []): ShopProduct[] {
   const products = new Map<string, ShopProduct>();
   for (const row of prices) {
     const observed = Date.parse(row.observed_at);
     if (!WEEKLY_STORES.includes(row.store as WeeklyStore) || row.relationship_type !== 'exact' ||
         row.freshness_state !== 'fresh' || !Number.isFinite(row.price) || row.price <= 0 ||
-        !Number.isFinite(observed) || observed > now || observed < now - 7 * 86400000 ||
+        !Number.isFinite(observed) || observed > now || observed < now - SHOP_PRICE_MAX_AGE_MS ||
         !row.store_product_name || hasProductIdentityConflict(row.canonical_name, row.store_product_name, row.category)) continue;
     // An unmarked canonical unit must not display the price of a retailer multipack.
     const expectedPack = dunnesPackSignature(row.canonical_name);
