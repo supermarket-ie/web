@@ -162,20 +162,24 @@ export function filterToMain3(grouped: ReturnType<typeof groupByProduct>) {
  * Validated current prices for a small, fixed set of canonical products (all retailers), read from the same
  * `latest_prices` trust boundary as getAllLatestPrices. It exists so a page showing a handful of products does
  * not read and paginate the whole catalogue. It fails closed: any database error throws, and it is never
- * a fallback to raw price observations. The caller owns caching.
+ * a fallback to raw price observations. The caller owns caching. An abort signal cancels the request.
  */
-export async function getLatestPricesForProducts(canonicalProductIds: string[]): Promise<ProductPrice[]> {
+export async function getLatestPricesForProducts(canonicalProductIds: string[], options: { signal?: AbortSignal } = {}): Promise<ProductPrice[]> {
   const ids = [...new Set(canonicalProductIds)].filter(Boolean);
   if (!ids.length) return [];
   const { data, error } = await withSupabaseRetry(
     'latest_prices.selected_products',
-    () => supabaseAdmin
-      .from('latest_prices')
-      .select(LATEST_PRICE_COLUMNS)
-      .in('canonical_product_id', ids)
-      .order('canonical_product_id')
-      .order('store')
-      .range(0, 999),
+    () => {
+      const query = supabaseAdmin
+        .from('latest_prices')
+        .select(LATEST_PRICE_COLUMNS)
+        .in('canonical_product_id', ids)
+        .order('canonical_product_id')
+        .order('store')
+        .range(0, 999);
+      // An abandoned refresh cancels its request instead of leaving it running.
+      return options.signal ? query.abortSignal(options.signal) : query;
+    },
   );
   if (error) throw new Error(`latest_prices query failed: ${error.message ?? 'unknown database error'}`);
   const seen = new Set<string>();

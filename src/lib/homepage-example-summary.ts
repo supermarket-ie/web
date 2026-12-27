@@ -11,7 +11,7 @@ const dublinDay = (value: string) =>
 
 export const EXCLUSION_LABELS: Record<OfferExclusion | 'unpriced', string> = {
   different_pack: 'Different pack size, excluded from subtotal',
-  not_comparable: 'Not confirmed as the same product, excluded from subtotal',
+  not_comparable: 'Not matched to the same product at other stores, excluded from subtotal',
   unpriced: 'No current price, excluded from subtotal',
 };
 export const lineExclusionLabel = (line: ExampleLine) =>
@@ -34,7 +34,7 @@ export function summariseExample(example: HomepageShopExample, freshness: Homepa
   const excluded = example.excludedCount + example.unpricedCount;
   const reasons = [
     example.lines.filter(l => l.exclusion === 'different_pack').length && `${example.lines.filter(l => l.exclusion === 'different_pack').length} different pack`,
-    example.lines.filter(l => l.exclusion === 'not_comparable').length && `${example.lines.filter(l => l.exclusion === 'not_comparable').length} not confirmed as the same product`,
+    example.lines.filter(l => l.exclusion === 'not_comparable').length && `${example.lines.filter(l => l.exclusion === 'not_comparable').length} not matched across stores`,
     example.unpricedCount && `${example.unpricedCount} without a current price`,
   ].filter(Boolean).join(', ');
   const sameDay = example.oldestCheck && example.newestCheck && dublinDay(example.oldestCheck) === dublinDay(example.newestCheck);
@@ -52,7 +52,9 @@ export function summariseExample(example: HomepageShopExample, freshness: Homepa
     exclusion: !unavailable && excluded > 0 ? `${plural(excluded, 'item', 'items')} excluded from subtotal${reasons ? ` (${reasons})` : ''}` : null,
     checked: example.oldestCheck ? `${sameDay ? 'Prices checked' : 'Oldest price checked'} ${longDate(example.oldestCheck)}` : null,
     totalLabel: complete ? 'Example shop total' : 'Priced items subtotal',
-    scope: unavailable ? null : `Covers all ${requested} items in this example, including those under “See the rest of this shop”.`,
+    scope: unavailable ? null : complete
+      ? `This total counts all ${requested} items in the example, including those under “See the rest of this shop”.`
+      : `This subtotal counts only the ${priced} eligible priced ${priced === 1 ? 'item' : 'items'} across the whole example, including any under “See the rest of this shop”. The other ${excluded} ${excluded === 1 ? 'is' : 'are'} not counted.`,
     note: unavailable
       ? 'Current prices could not be loaded just now, so no total is shown. These are the products in the example; please try again shortly.'
       : complete ? 'Every product in this example is included in the total.'

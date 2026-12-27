@@ -23,6 +23,8 @@ export const HOMEPAGE_EXAMPLE_POLICY = {
   coldWaitMs: 2_500,
   /** A refresh that has not finished by now is abandoned (and counted as a failure). */
   refreshTimeoutMs: 8_000,
+  /** A refresh that is much less complete than the snapshot it would replace must be seen twice, this far apart. */
+  confirmDegradedMs: 60_000,
   retryBaseMs: 30_000,
   retryMaxMs: 5 * 60_000,
   /** Refresh times are spread by up to this fraction so instances do not refresh in lockstep. */
@@ -41,7 +43,7 @@ export type HomepageExampleView = {
 
 type Snapshot = { readonly example: HomepageShopExample; readonly generatedAt: number };
 type Deps = {
-  fetchPrices: () => Promise<ProductPrice[]>;
+  fetchPrices: (signal: AbortSignal) => Promise<ProductPrice[]>;
   now: () => number;
   random: () => number;
   policy: HomepageExamplePolicy;
@@ -49,7 +51,7 @@ type Deps = {
 
 export function createHomepageExampleStore(overrides: Partial<Deps> = {}) {
   const deps: Deps = {
-    fetchPrices: () => getLatestPricesForProducts(HOMEPAGE_EXAMPLE_ITEMS.map(item => item.id)),
+    fetchPrices: signal => getLatestPricesForProducts(HOMEPAGE_EXAMPLE_ITEMS.map(item => item.id), { signal }),
     now: Date.now, random: Math.random, policy: HOMEPAGE_EXAMPLE_POLICY, ...overrides,
   };
   const { policy } = deps;
@@ -59,6 +61,10 @@ export function createHomepageExampleStore(overrides: Partial<Deps> = {}) {
   let failures = 0;
   let nextAttemptAt = 0;
   let refreshStarts = 0;
+  let aborted = 0;
+  let sequence = 0;            // order in which refreshes began
+  let publishedSequence = 0;   // order of the refresh that produced the current snapshot
+  let degradedSeenAt: number | null = null;
 
   /** A snapshot is displayable only while young enough AND every included price is still inside trusted expiry. */
   function displayable(candidate: Snapshot | null, at: number): candidate is Snapshot {
@@ -67,23 +73,50 @@ export function createHomepageExampleStore(overrides: Partial<Deps> = {}) {
     return validateHomepageExample(candidate.example, at).length === 0;
   }
 
+  /** Much less complete than what is on display: fewer priced items by at least 25% of the basket (minimum 2). */
+  function substantiallyLessComplete(candidate: HomepageShopExample, shown: Snapshot | null, at: number): boolean {
+    if (!shown || !displayable(shown, at)) return false;
+    const drop = shown.example.pricedCount - candidate.pricedCount;
+    return drop >= Math.max(2, Math.ceil(shown.example.requestedCount * 0.25));
+  }
+
   function startRefresh(): Promise<void> {
     if (inflight) return inflight;
     refreshStarts += 1;
+    const mySequence = ++sequence;
     const startedAt = deps.now();
     inflightStartedAt = startedAt;
+    const controller = new AbortController();
     const work = (async () => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const rows = await Promise.race([
-          deps.fetchPrices(),
-          new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('refresh timed out')), policy.refreshTimeoutMs); }),
+          deps.fetchPrices(controller.signal),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => { aborted += 1; controller.abort(); reject(new Error('refresh timed out')); }, policy.refreshTimeoutMs);
+          }),
         ]);
         const builtAt = deps.now();
         const candidate = buildHomepageExample(rows, builtAt);
         const problems = validateHomepageExample(candidate, builtAt);
         if (problems.length) throw new Error(`candidate rejected: ${problems.join('; ')}`);
+        // Only a refresh that began after the one behind the current snapshot may replace it.
+        if (mySequence <= publishedSequence) return;
+        if (substantiallyLessComplete(candidate, snapshot, builtAt)) {
+          if (degradedSeenAt === null) {
+            // Possibly a truncated or partial read: keep the fuller snapshot and look again shortly.
+            degradedSeenAt = builtAt;
+            nextAttemptAt = startedAt + policy.confirmDegradedMs;
+            console.warn('[homepage-example] refresh is much less complete than the snapshot on display; holding for confirmation', {
+              shown_priced: snapshot!.example.pricedCount, candidate_priced: candidate.pricedCount,
+            });
+            return;
+          }
+          console.warn('[homepage-example] reduced coverage confirmed by a second refresh; publishing', { candidate_priced: candidate.pricedCount });
+        }
         snapshot = { example: candidate, generatedAt: builtAt };
+        publishedSequence = mySequence;
+        degradedSeenAt = null;
         failures = 0;
         nextAttemptAt = 0;
       } catch (error) {
@@ -139,7 +172,7 @@ export function createHomepageExampleStore(overrides: Partial<Deps> = {}) {
   return {
     get,
     /** Test hooks. */
-    stats: () => ({ refreshStarts, failures, hasSnapshot: !!snapshot, inflight: !!inflight }),
+    stats: () => ({ refreshStarts, failures, aborted, hasSnapshot: !!snapshot, inflight: !!inflight, holdingDegraded: degradedSeenAt !== null }),
   };
 }
 

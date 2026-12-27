@@ -44,13 +44,13 @@ export function ProductProofContent({ example, freshness = 'fresh', ageMs = null
 
   function renderLine(line: HomepageShopExample['lines'][number], index: number) {
     const Icon = index < 6 ? LINE_ICONS[index] : Package;
-    const excludedLabel = lineExclusionLabel(line);
+    const excludedLabel = summary.unavailable ? null : lineExclusionLabel(line);
     return <li key={line.id} data-line-status={line.status} className="flex items-start gap-3 border-b border-[#e4e9df] py-3.5 last:border-0 sm:gap-4">
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#dde6d8] bg-[#edf2e7] text-[#52684e]"><Icon className="size-5" strokeWidth={1.5} /></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 text-[13px] font-semibold leading-5 sm:text-sm">{line.offer?.name ?? line.name}</p>
-          <span className={`shrink-0 pt-0.5 text-xs tabular-nums sm:text-sm ${line.lineTotal === null ? 'font-semibold text-[#647168]' : 'font-bold'}`}>{line.lineTotal === null ? 'Not in subtotal' : money(line.lineTotal)}</span>
+          <span className={`shrink-0 pt-0.5 text-xs tabular-nums sm:text-sm ${line.lineTotal === null ? 'font-semibold text-[#647168]' : 'font-bold'}`}>{line.lineTotal === null ? (summary.unavailable ? 'Price unavailable' : 'Not in subtotal') : money(line.lineTotal)}</span>
         </div>
         {line.status === 'included' && line.offer && <p className="mt-0.5 text-xs leading-5 text-[#647168]">{line.quantity} × {money(line.offer.price)}{line.basis && line.basis !== 'verified_exact' ? ` · ${BASIS_LABELS[line.basis]}` : ''}</p>}
         {excludedLabel && <p className="mt-0.5 text-xs leading-5 text-[#8a4b12]">{line.quantity} × {line.name}. {excludedLabel}.</p>}

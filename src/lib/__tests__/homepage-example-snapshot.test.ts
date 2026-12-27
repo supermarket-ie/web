@@ -15,7 +15,7 @@ const prices = (price: number, observedAt = '2026-12-18T10:00:00Z'): ProductPric
   price, was_price: null, on_promotion: false, store_product_name: item.name, store_sku: String(i), store_url: null,
   observed_at: observedAt, source: 'direct', relationship_type: 'exact', freshness_state: 'fresh',
 }));
-const make = (fetchPrices: () => Promise<ProductPrice[]>, policy: Partial<HomepageExamplePolicy> = {}) =>
+const make = (fetchPrices: (signal: AbortSignal) => Promise<ProductPrice[]>, policy: Partial<HomepageExamplePolicy> = {}) =>
   createHomepageExampleStore({ fetchPrices, now: () => clock, random: () => 0.5, policy: { ...HOMEPAGE_EXAMPLE_POLICY, ...policy } });
 const settled = (store: ReturnType<typeof make>) => vi.waitFor(() => expect(store.stats().inflight).toBe(false));
 
@@ -166,6 +166,94 @@ describe('homepage example snapshot store', () => {
     const later = await store.get();
     expect(later.freshness).toBe('unavailable');
     expect(later.example.lines.every(l => l.lineTotal === null)).toBe(true);
+  });
+
+  it('recovers on a later request after a cold-start timeout once the dependency answers', async () => {
+    let healthy = false;
+    const fetchPrices = vi.fn(async () => { if (!healthy) return new Promise<ProductPrice[]>(() => {}); return prices(1); });
+    const store = make(fetchPrices, { coldWaitMs: 10, refreshTimeoutMs: 30 });
+    expect((await store.get()).freshness).toBe('unavailable');
+    await settled(store);                               // timed out and abandoned
+    healthy = true;
+    expect((await store.get()).freshness).toBe('unavailable');   // still inside the backoff: no new read
+    expect(fetchPrices).toHaveBeenCalledTimes(1);
+    clock += 31_000;
+    const view = await store.get();
+    expect(view.freshness).toBe('fresh');
+    expect(view.example.pricedCount).toBe(12);
+  });
+
+  it('cancels a timed-out request and never has more than one read in flight', async () => {
+    let active = 0, maxActive = 0, cancelled = 0;
+    const fetchPrices = vi.fn((signal: AbortSignal) => new Promise<ProductPrice[]>((_, reject) => {
+      active += 1; maxActive = Math.max(maxActive, active);
+      signal.addEventListener('abort', () => { active -= 1; cancelled += 1; reject(new Error('aborted')); });
+    }));
+    const store = make(fetchPrices, { coldWaitMs: 5, refreshTimeoutMs: 20 });
+    for (let round = 0; round < 3; round++) {
+      await Promise.all(Array.from({ length: 10 }, () => store.get()));
+      await settled(store);
+      clock += 6 * MIN;                                  // beyond any backoff
+    }
+    expect(fetchPrices).toHaveBeenCalledTimes(3);       // one read per allowed attempt, never one per request
+    expect(cancelled).toBe(3);
+    expect(active).toBe(0);                             // nothing left running
+    expect(maxActive).toBe(1);
+    expect(store.stats().aborted).toBe(3);
+  });
+
+  it('a late answer from an abandoned refresh cannot publish over a newer snapshot', async () => {
+    const releases: Array<() => void> = [];
+    let call = 0;
+    const fetchPrices = vi.fn(() => {
+      call += 1;
+      const price = call === 1 ? 9 : 2;                  // the abandoned first read carries the OLD price
+      return new Promise<ProductPrice[]>(resolve => { releases.push(() => resolve(prices(price))); });
+    });
+    const store = make(fetchPrices, { coldWaitMs: 5, refreshTimeoutMs: 20 });
+    await store.get(); await settled(store);             // first read abandoned by timeout
+    clock += 31_000;
+    const second = store.get();
+    releases[1]();                                       // newer read completes
+    const newer = (await second).example;
+    expect(newer.lines[1].offer?.priceCents).toBe(200);
+    releases[0]();                                       // old read answers late
+    await new Promise(r => setTimeout(r, 10));
+    expect((await store.get()).example).toBe(newer);
+  });
+
+  it('holds a much less complete refresh for confirmation instead of silently replacing a fuller snapshot', async () => {
+    let rows = prices(1);
+    const store = make(async () => rows);
+    const full = (await store.get()).example;
+    expect(full.pricedCount).toBe(12);
+    rows = prices(1).slice(0, 5);                        // a truncated read: 5 of 12 priced
+    clock += 11 * MIN; await store.get(); await settled(store);
+    expect((await store.get()).example).toBe(full);      // fuller snapshot still shown
+    expect(store.stats().holdingDegraded).toBe(true);
+    clock += 30_000; await store.get(); await settled(store);
+    expect((await store.get()).example).toBe(full);      // inside the confirmation delay: no extra read
+    clock += 31_000; await store.get(); await settled(store);
+    const confirmed = (await store.get()).example;       // the same reduced coverage seen twice: now published
+    expect(confirmed.pricedCount).toBe(5);
+    expect(store.stats().holdingDegraded).toBe(false);
+  });
+
+  it('drops the hold when the next refresh is complete again, and accepts a small coverage change at once', async () => {
+    let rows = prices(1);
+    const store = make(async () => rows);
+    const full = (await store.get()).example;
+    rows = prices(1).slice(0, 4);
+    clock += 11 * MIN; await store.get(); await settled(store);
+    rows = prices(2);                                    // recovered
+    clock += 61_000; await store.get(); await settled(store);
+    const recovered = (await store.get()).example;
+    expect(recovered).not.toBe(full);
+    expect(recovered.pricedCount).toBe(12);
+    expect(store.stats().holdingDegraded).toBe(false);
+    rows = prices(2).slice(0, 11);                       // one item lost: ordinary change
+    clock += 11 * MIN; await store.get(); await settled(store);
+    expect((await store.get()).example.pricedCount).toBe(11);
   });
 
   it('holds no user-specific data', async () => {

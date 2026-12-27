@@ -220,7 +220,7 @@ describe('homepage example: collapsed and expanded rendering', () => {
     expect(html).toContain('SuperValu · 12 of 12 items priced');
     expect(html).toContain('Prices checked 18 December');
     expect(html).toContain('Example shop total');
-    expect(html).toContain('Covers all 12 items in this example, including those under');
+    expect(html).toContain('This total counts all 12 items in the example, including those under');
     expect(html).toContain('See the rest of this shop (6 more items)');
     expect((html.match(/data-line-status="included"/g) ?? []).length).toBe(12);
   });
@@ -239,6 +239,9 @@ describe('homepage example: collapsed and expanded rendering', () => {
     const html = render(example);
     expect(html).toContain('9 of 12 items priced');
     expect(html).toContain('3 items excluded from subtotal');
+    expect(html).toContain('This subtotal counts only the 9 eligible priced items across the whole example, including any under');
+    expect(html).toContain('The other 3 are not counted.');
+    expect(html).not.toContain('counts all 12 items');
     expect(html).toContain('Priced items subtotal');
     expect(html).not.toContain('Example shop total');
     expect(html).toContain('No current price, excluded from subtotal');
@@ -253,6 +256,8 @@ describe('homepage example: collapsed and expanded rendering', () => {
     expect(html).toContain('could not be loaded just now');
     expect(html).not.toMatch(/€\d+\.\d\d/);
     expect(html).not.toContain('Checking prices');
+    expect(html).not.toContain('excluded from subtotal');
+    expect((html.match(/Price unavailable/g) ?? []).length).toBe(12);
     expect(html).toContain('Make this shop yours');
   });
 });
