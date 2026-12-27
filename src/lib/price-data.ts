@@ -176,19 +176,38 @@ export async function getLatestPricesForProducts(canonicalProductIds: string[], 
         .in('canonical_product_id', ids)
         .order('canonical_product_id')
         .order('store')
+        .order('store_product_id')
         .range(0, 999);
       // An abandoned refresh cancels its request instead of leaving it running.
       return options.signal ? query.abortSignal(options.signal) : query;
     },
   );
   if (error) throw new Error(`latest_prices query failed: ${error.message ?? 'unknown database error'}`);
-  const seen = new Set<string>();
-  const results: ProductPrice[] = [];
-  for (const row of (data ?? []) as unknown as ProductPrice[]) {
+  // A full page would mean rows were cut off; never publish a partial read as complete.
+  if ((data?.length ?? 0) >= 1000) throw new Error('latest_prices selected-products read was truncated');
+  return dropAmbiguousOffers((data ?? []) as unknown as ProductPrice[]);
+}
+
+/**
+ * `latest_prices` has one row per retailer offer (store_product), and production's UNIQUE (product_id, store) allows
+ * one offer per canonical product and retailer. If that ever stopped holding, two offers for one product and
+ * retailer could be a different pack, variant or SKU, and choosing "the first" would be arbitrary. Such a product
+ * and retailer is treated as ambiguous: none of its rows is returned, so it shows as unpriced rather than
+ * as a guess. Nothing is repaired or written here.
+ */
+export function dropAmbiguousOffers(rows: ProductPrice[]): ProductPrice[] {
+  const byKey = new Map<string, ProductPrice[]>();
+  for (const row of rows) {
     const key = `${row.canonical_product_id}::${row.store}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    results.push(row);
+    const group = byKey.get(key);
+    if (group) group.push(row); else byKey.set(key, [row]);
+  }
+  const results: ProductPrice[] = [];
+  for (const [key, group] of byKey) {
+    if (group.length === 1) { results.push(group[0]); continue; }
+    console.warn('[price-data] ambiguous: several offers for one product and retailer; none used', {
+      key, store_product_ids: group.map(row => row.store_product_id ?? null),
+    });
   }
   return results;
 }
