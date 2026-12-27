@@ -1,19 +1,11 @@
-import { getAllLatestPrices } from '@/lib/price-data';
-import { buildHomepageExample } from '@/lib/homepage-shop-example';
+import { getHomepageExampleView } from '@/lib/homepage-example-snapshot';
 import { ProductProofContent } from './ProductProofContent';
 
+/**
+ * Server-rendered from the validated, process-cached example snapshot. It never waits on an AI call, a login
+ * or client JavaScript, and its wait is bounded: with no valid snapshot it renders the unavailable state.
+ */
 export async function ProductProofSection() {
-  let example;
-  try {
-    example = buildHomepageExample(await getAllLatestPrices());
-  } catch {
-    // An unavailable price dependency must not take the agent homepage down.
-    console.warn('[homepage-example] Trusted prices unavailable; displaying unpriced intentions');
-    example = buildHomepageExample([]);
-  }
-  return <ProductProofContent example={example} />;
-}
-
-export function ProductProofLoading() {
-  return <ProductProofContent example={buildHomepageExample([])} loading />;
+  const view = await getHomepageExampleView();
+  return <ProductProofContent example={view.example} freshness={view.freshness} ageMs={view.ageMs} />;
 }

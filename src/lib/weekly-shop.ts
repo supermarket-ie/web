@@ -68,6 +68,27 @@ export function buildWeeklyExample(prices: ProductPrice[], now = Date.now(), rev
   return items;
 }
 
+export type OfferExclusion = 'not_comparable' | 'different_pack';
+/**
+ * The single eligibility decision for a basket line. An offer for a different pack, or for a product stated or
+ * reviewed as different, can never be multiplied as the selected exact pack, so it is excluded from every
+ * subtotal and must not be shown with a line amount. Everything else (exact, similar same-pack, unverified, or
+ * sold at one retailer) is eligible and keeps its own comparison label.
+ */
+export function offerExclusion(offer: WeeklyOffer): OfferExclusion | null {
+  if (offer.comparisonType === 'not_comparable') return 'not_comparable';
+  if (offer.differentPack) return 'different_pack';
+  return null;
+}
+export type OfferBasis = 'verified_exact' | 'alternative' | 'unverified' | 'single_retailer';
+/** How well an eligible offer is supported. A product sold at only one retailer is compared with nothing. */
+export function offerBasis(item: WeeklyItem, store: WeeklyStore): OfferBasis | null {
+  const offer = item.offers[store];
+  if (!offer) return null;
+  if (WEEKLY_STORES.filter(s => item.offers[s]).length < 2) return 'single_retailer';
+  if (offer.comparisonType === 'comparable_alternative') return 'alternative';
+  return (offer.comparisonType ?? 'unverified') === 'exact_product' ? 'verified_exact' : 'unverified';
+}
 export function weeklyShopTotals(items: WeeklyItem[], quantities: Record<string, number>) {
   const selected = items.filter(item => Number.isInteger(quantities[item.id]) && quantities[item.id] > 0 && quantities[item.id] <= 20);
   return WEEKLY_STORES.map(store => {
@@ -76,10 +97,10 @@ export function weeklyShopTotals(items: WeeklyItem[], quantities: Record<string,
     // A product only this store sells is not compared with anything, so it can never support a VERIFIED total.
     const soldElsewhere = (item: WeeklyItem) => WEEKLY_STORES.filter(s => item.offers[s]).length >= 2;
     const unverified = offers.filter(({ item, offer }) => (offer.comparisonType ?? 'unverified') === 'unverified' || !soldElsewhere(item));
-    const incompatible = offers.filter(({ offer }) => offer.comparisonType === 'not_comparable' || offer.differentPack);
+    const incompatible = offers.filter(({ offer }) => offerExclusion(offer) !== null);
     // A different pack is a genuine offer but cannot be multiplied as the
     // selected exact pack in a basket total.
-    const priced = offers.filter(({ offer }) => offer.comparisonType !== 'not_comparable' && !offer.differentPack);
+    const priced = offers.filter(({ offer }) => offerExclusion(offer) === null);
     const subtotalCents = priced.reduce((sum, { item, offer }) => sum + Math.round(offer.price * 100) * quantities[item.id], 0);
     return {
       store,

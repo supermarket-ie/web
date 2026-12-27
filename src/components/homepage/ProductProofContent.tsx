@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Carrot, Check, ChevronDown, Layers, Milk, Package, ShoppingBasket, Smile, Sparkles, Wheat } from 'lucide-react';
 import type { HomepageShopExample } from '@/lib/homepage-shop-example';
+import type { HomepageExampleFreshness } from '@/lib/homepage-example-snapshot';
+import { BASIS_LABELS, lineExclusionLabel, summariseExample } from '@/lib/homepage-example-summary';
 import { EXAMPLE_PREFILL_EVENT, HOMEPAGE_EXAMPLE_ID } from '@/lib/homepage-example-handoff';
-import { WEEKLY_STORE_NAMES } from '@/lib/weekly-shop';
 import { trackEvent, trackEventOnce } from '@/lib/analytics';
 
 const money = (value: number) => `€${value.toFixed(2)}`;
@@ -13,12 +14,13 @@ const checkDate = (value: string) => new Intl.DateTimeFormat('en-IE', { day: 'nu
 // Decorative, bundled line icons: no remote product-image dependency.
 const LINE_ICONS = [Milk, Carrot, Wheat, Sparkles, Smile, Layers];
 
-export function ProductProofContent({ example, loading = false }: { example: HomepageShopExample; loading?: boolean }) {
+export function ProductProofContent({ example, freshness = 'fresh', ageMs = null }: { example: HomepageShopExample; freshness?: HomepageExampleFreshness; ageMs?: number | null }) {
+  const summary = summariseExample(example, freshness, ageMs);
   const sectionRef = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section || loading) return;
+    if (!section || summary.unavailable) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
         trackEventOnce('homepage_example_viewed', { example_id: HOMEPAGE_EXAMPLE_ID });
@@ -27,7 +29,7 @@ export function ProductProofContent({ example, loading = false }: { example: Hom
     }, { threshold: 0.15 });
     observer.observe(section);
     return () => observer.disconnect();
-  }, [loading]);
+  }, [summary.unavailable]);
 
   function makeYours() {
     const request = new CustomEvent(EXAMPLE_PREFILL_EVENT, { detail: example.prompt, cancelable: true });
@@ -42,19 +44,20 @@ export function ProductProofContent({ example, loading = false }: { example: Hom
 
   function renderLine(line: HomepageShopExample['lines'][number], index: number) {
     const Icon = index < 6 ? LINE_ICONS[index] : Package;
-    return <li key={line.id} className="flex items-start gap-3 border-b border-[#e4e9df] py-3.5 last:border-0 sm:gap-4">
+    const excludedLabel = summary.unavailable ? null : lineExclusionLabel(line);
+    return <li key={line.id} data-line-status={line.status} className="flex items-start gap-3 border-b border-[#e4e9df] py-3.5 last:border-0 sm:gap-4">
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#dde6d8] bg-[#edf2e7] text-[#52684e]"><Icon className="size-5" strokeWidth={1.5} /></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 text-[13px] font-semibold leading-5 sm:text-sm">{line.offer?.name ?? line.name}</p>
-          <span className="shrink-0 pt-0.5 text-xs font-bold tabular-nums sm:text-sm">{line.lineTotal === null ? 'Not priced' : money(line.lineTotal)}</span>
+          <span className={`shrink-0 pt-0.5 text-xs tabular-nums sm:text-sm ${line.lineTotal === null ? 'font-semibold text-[#647168]' : 'font-bold'}`}>{line.lineTotal === null ? (summary.unavailable ? 'Price unavailable' : 'Not in subtotal') : money(line.lineTotal)}</span>
         </div>
-        <p className="mt-0.5 text-xs leading-5 text-[#647168]">{line.quantity} × {line.offer ? money(line.offer.price) : loading ? 'checking price…' : 'price unavailable'}</p>
+        {line.status === 'included' && line.offer && <p className="mt-0.5 text-xs leading-5 text-[#647168]">{line.quantity} × {money(line.offer.price)}{line.basis && line.basis !== 'verified_exact' ? ` · ${BASIS_LABELS[line.basis]}` : ''}</p>}
+        {excludedLabel && <p className="mt-0.5 text-xs leading-5 text-[#8a4b12]">{line.quantity} × {line.name}. {excludedLabel}.</p>}
         {line.offer && <p className="text-[10px] leading-4 text-[#6b776e]">Checked <time dateTime={line.offer.observedAt}>{checkDate(line.offer.observedAt)}</time></p>}
       </div>
     </li>;
   }
-
   return <section ref={sectionRef} id="sample-shop" aria-labelledby="sample-shop-title" className="relative isolate scroll-mt-20 overflow-hidden bg-[#101c16] px-5 py-14 text-white sm:px-8 sm:py-20 lg:py-24">
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_90%_10%,rgba(132,192,147,0.16),transparent_60%)]" />
     <div className="mx-auto grid max-w-6xl items-start gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-x-16 lg:gap-y-0">
@@ -70,25 +73,29 @@ export function ProductProofContent({ example, loading = false }: { example: Hom
           <div className="border-b border-[#e4e9df] px-5 pb-5 pt-6 sm:px-7">
             <div className="mb-4 flex items-center justify-between gap-3">
               <span className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#52684e]"><ShoppingBasket aria-hidden="true" className="size-4" />The starting basket</span>
-              <span className="rounded-full bg-[#e6eedf] px-2.5 py-1 text-[10px] font-semibold text-[#426039]">{loading ? 'Checking prices…' : example.store ? WEEKLY_STORE_NAMES[example.store] : 'Prices unavailable'}</span>
+              <span className="rounded-full bg-[#e6eedf] px-2.5 py-1 text-[10px] font-semibold text-[#426039]">{summary.pill}</span>
             </div>
             <h3 className="text-xl font-bold tracking-[-0.025em]">The household essentials shop</h3>
             <p className="mt-2 text-xs leading-5 text-[#647168]">2 adults · 1 child · €100 example budget</p>
+            {summary.coverage && <p className="mt-3 text-sm font-bold leading-5 text-[#2f4a2a]" data-testid="example-coverage">{summary.retailer} · {summary.coverage}{summary.exclusion ? <span className="block text-xs font-semibold text-[#8a4b12]">{summary.exclusion}</span> : null}</p>}
+            {summary.warning && <p role="status" className="mt-3 rounded-lg bg-[#fff4d6] px-3 py-2 text-xs font-semibold leading-5 text-[#6b4a00]">{summary.warning}</p>}
           </div>
           <div className="px-5 sm:px-7">
             <ul>{example.lines.slice(0, 6).map(renderLine)}</ul>
             <details className="group border-t border-[#e4e9df]">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-[#426039] outline-offset-4 focus-visible:outline-2 focus-visible:outline-[#426039] [&::-webkit-details-marker]:hidden">See the rest of this shop<ChevronDown aria-hidden="true" className="size-4 transition-transform motion-reduce:transition-none group-open:rotate-180" /></summary>
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-[#426039] outline-offset-4 focus-visible:outline-2 focus-visible:outline-[#426039] [&::-webkit-details-marker]:hidden">See the rest of this shop ({summary.remaining} more items)<ChevronDown aria-hidden="true" className="size-4 transition-transform motion-reduce:transition-none group-open:rotate-180" /></summary>
               <ul className="pb-2">{example.lines.slice(6).map((line, index) => renderLine(line, index + 6))}</ul>
             </details>
           </div>
           <div className="border-t border-dashed border-[#b9c7b2] bg-[#edf3e7] px-5 py-5 sm:px-7" aria-live="polite">
             <div className="flex items-end justify-between gap-3">
-              <p className="pb-1 text-xs font-bold text-[#42563c]">{example.total !== null ? 'Example shop total' : 'Priced items subtotal'}</p>
-              <p className="text-4xl font-extrabold leading-none tracking-[-0.05em] tabular-nums">{example.subtotal === null ? '—' : money(example.subtotal)}</p>
+              <p className="pb-1 text-xs font-bold text-[#42563c]">{summary.totalLabel}</p>
+              <p className="text-4xl font-extrabold leading-none tracking-[-0.05em] tabular-nums" data-testid="example-subtotal">{example.subtotal === null ? '—' : money(example.subtotal)}</p>
             </div>
-            <p className="mt-3 text-[11px] leading-5 text-[#596d53]">{loading ? 'Loading the latest checked prices.' : example.total !== null ? 'Every product in this example is included in the total.' : 'Some products have no current matched price here. The full cost is not yet confirmed.'}</p>
-            {example.oldestCheck && <p className="mt-1 text-[10px] leading-4 text-[#647168]">Prices checked from {checkDate(example.oldestCheck)}. May change at the retailer; delivery is not included.</p>}
+            {summary.scope && <p className="mt-3 text-[11px] font-semibold leading-5 text-[#42563c]">{summary.scope}</p>}
+            <p className="mt-1 text-[11px] leading-5 text-[#596d53]">{summary.note}</p>
+            {summary.verification && <p className="mt-1 text-[10px] leading-4 text-[#647168]">{summary.verification}</p>}
+            {summary.checked && <p className="mt-1 text-[10px] leading-4 text-[#647168]">{summary.checked}. May change at the retailer; delivery is not included.</p>}
           </div>
         </div>
       </div>
@@ -99,7 +106,7 @@ export function ProductProofContent({ example, loading = false }: { example: Hom
         <ol className="my-6 space-y-3 border-l border-white/15 pl-4">
           {['Open the request and make it yours', 'Let your agent prepare your version', 'Create a free account to save your shop'].map((step, index) => <li key={step} className="flex items-start gap-3 text-sm leading-6 text-[#d7e1d8]"><span aria-hidden="true" className="font-mono text-xs leading-6 text-[#8fa893]">0{index + 1}</span>{step}</li>)}
         </ol>
-        <button type="button" onClick={makeYours} disabled={loading} className="group flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-primary-container px-5 py-4 text-left font-bold text-on-primary-container shadow-[0_6px_24px_rgba(107,254,156,0.08)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-container disabled:cursor-wait disabled:opacity-50 sm:max-w-md">Make this shop yours<ArrowRight aria-hidden="true" className="size-5 shrink-0 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" /></button>
+        <button type="button" onClick={makeYours} className="group flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-primary-container px-5 py-4 text-left font-bold text-on-primary-container shadow-[0_6px_24px_rgba(107,254,156,0.08)] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-container sm:max-w-md">Make this shop yours<ArrowRight aria-hidden="true" className="size-5 shrink-0 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" /></button>
         <p className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-[#bdc9c0]"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[#b9e5b5]" />Edit first. Nothing sent or ordered automatically.</p>
         <p role="status" className={notice ? 'mt-3 text-sm leading-6 text-primary-container' : 'sr-only'}>{notice}</p>
       </div>
