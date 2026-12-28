@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // price-data imports the server-only Supabase client; these tests inject their own price reader.
 vi.mock('server-only', () => ({}));
 vi.mock('../price-data', () => ({ getLatestPricesForProducts: vi.fn() }));
+vi.mock('../retailer-sku-sharing', () => ({ getSkuSharing: vi.fn() }));
 import { createHomepageExampleStore, HOMEPAGE_EXAMPLE_POLICY, type HomepageExamplePolicy } from '../homepage-example-snapshot';
 import { HOMEPAGE_EXAMPLE_ITEMS, validateHomepageExample } from '../homepage-shop-example';
 import type { ProductPrice } from '../price-data';
+import { skuKey } from '../purchase-eligibility';
 
 const T0 = Date.parse('2026-12-18T12:00:00Z');
 const MIN = 60_000;
@@ -15,8 +17,11 @@ const prices = (price: number, observedAt = '2026-12-18T10:00:00Z'): ProductPric
   price, was_price: null, on_promotion: false, store_product_name: item.name, store_sku: String(i), store_url: null,
   observed_at: observedAt, source: 'direct', relationship_type: 'exact', freshness_state: 'fresh',
 }));
+// Every fetched offer's SKU is checked and held by its own record only (no sharing).
+const unshared = (rows: ProductPrice[]) => new Map(rows.map(r => [skuKey(r.store, r.store_sku), [{ storeProductId: r.store_product_id!, productId: r.canonical_product_id, canonicalName: r.canonical_name }]]));
 const make = (fetchPrices: (signal: AbortSignal) => Promise<ProductPrice[]>, policy: Partial<HomepageExamplePolicy> = {}) =>
-  createHomepageExampleStore({ fetchPrices, now: () => clock, random: () => 0.5, policy: { ...HOMEPAGE_EXAMPLE_POLICY, ...policy } });
+  createHomepageExampleStore({ fetchInputs: async signal => { const prices = await fetchPrices(signal); return { prices, sharing: unshared(prices) }; },
+    now: () => clock, random: () => 0.5, policy: { ...HOMEPAGE_EXAMPLE_POLICY, ...policy } });
 const settled = (store: ReturnType<typeof make>) => vi.waitFor(() => expect(store.stats().inflight).toBe(false));
 
 beforeEach(() => { clock = T0; vi.spyOn(console, 'warn').mockImplementation(() => {}); });
