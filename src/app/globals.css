@@ -413,3 +413,39 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .agent-step { animation: none; }
 }
+
+/* ── Consumer UI v1 (preview only) ───────────────────────────────────────
+ * Semantic tokens for the redesign. Prefixed `sm-` so nothing in the current
+ * production UI changes. Usage: bg-sm-forest, text-sm-ink, border-sm-border,
+ * font-sm-display, font-sm-body. Lime is a fill/accent on dark surfaces only:
+ * never lime text on white or ivory.
+ * ─────────────────────────────────────────────────────────────────────── */
+@theme {
+  --color-sm-forest: #003D19;      /* brand, headings, primary surfaces */
+  --color-sm-deep: #002D13;        /* pressed / darkest surface */
+  --color-sm-action: #005522;      /* primary buttons, links */
+  --color-sm-lime: #A3E635;        /* accent on dark surfaces only */
+  --color-sm-fresh: #3E9E16;       /* logo .ie accent on light surfaces (decorative) */
+  --color-sm-mint: #EAF8DF;        /* soft highlight, selected */
+  --color-sm-ivory: #FFF9EF;       /* page background */
+  --color-sm-ink: #242424;         /* body text */
+  --color-sm-muted: #525252;       /* secondary text (7.8:1 on white) */
+  --color-sm-border: #E5E7EB;
+  --color-sm-border-strong: #C9D1C4;
+  --color-sm-warning-ink: #7A4100; /* 7.4:1 on warning bg */
+  --color-sm-warning-bg: #FFF4D6;
+  --color-sm-error-ink: #B42318;   /* 6.0:1 on white */
+  --color-sm-error-bg: #FEF3F2;
+  --color-sm-success-ink: #05603A;
+  --color-sm-success-bg: #ECFDF3;
+  --color-sm-info-ink: #1D4ED8;
+  --color-sm-info-bg: #EFF6FF;
+  --radius-sm-card: 16px;
+  --radius-sm-button: 12px;
+  --shadow-sm-card: 0 1px 2px rgb(0 45 19 / 0.06), 0 4px 12px rgb(0 45 19 / 0.05);
+  --shadow-sm-raised: 0 8px 28px rgb(0 45 19 / 0.12);
+}
+@theme inline {
+  --font-sm-display: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sm-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}

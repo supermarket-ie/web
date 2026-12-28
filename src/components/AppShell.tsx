@@ -122,6 +122,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     return href === '/list' ? `/list?token=${encodeURIComponent(listToken!)}` : href;
   }
 
+  // The consumer UI v1 preview (404 outside preview environments) brings its own header, navigation and footer.
+  if (pathname.startsWith('/preview/ui')) return <>{children}</>;
+
   return (
     <div className="flex flex-col min-h-screen">
       <header className="sticky top-0 z-40 w-full border-b border-black/[0.05] bg-white/90 px-6 py-3.5 backdrop-blur-xl">
