@@ -16,3 +16,6 @@ export function isLocalHost(host: string | null | undefined): boolean {
 }
 
 export const PREVIEW_BASE = '/preview/ui';
+
+/** The request's clock, read once per server render (kept out of component bodies). */
+export const requestTime = () => Date.now();
