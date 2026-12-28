@@ -6,7 +6,7 @@ import { BasketButton } from './BasketButton';
 import { DEPARTMENTS } from '@/lib/ui-v1/departments';
 import { PREVIEW_BASE } from '@/lib/ui-v1/preview-gate';
 
-const link = 'inline-flex min-h-11 items-center gap-2 rounded-sm-button px-3 text-[15px] font-semibold text-sm-forest hover:bg-sm-mint focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sm-action';
+const link = 'min-h-11 items-center gap-2 rounded-sm-button px-3 text-[15px] font-semibold text-sm-forest hover:bg-sm-mint focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sm-action';
 
 export function AppHeader({ searchDefault = '' }: { searchDefault?: string }) {
   return <header className="sticky top-0 z-30 border-b border-sm-border bg-white">

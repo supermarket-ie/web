@@ -58,14 +58,15 @@ export const ILLUSTRATION_KINDS = Object.keys(ART) as IllustrationKind[];
 // Name keywords first (most specific), then the catalogue category. Returns null when nothing applies, which
 // selects the text-first fallback rather than a misleading picture.
 const NAME_RULES: Array<[RegExp, IllustrationKind]> = [
+  // Non-food first, so "Lemon Washing Up Liquid" is cleaning, not fruit.
+  [/\b(?:washing up|detergent|cleaner|bleach|laundry|toilet tissue|toilet roll|kitchen roll|bin bags)\b/i, 'cleaning'],
+  [/\b(?:toothpaste|shampoo|shower gel|deodorant|soap|toothbrush)\b/i, 'toiletries'], [/\b(?:nappies|baby|infant)\b/i, 'baby'],
   [/\b(?:milk|cream)\b/i, 'milk'], [/\b(?:bread|pan|loaf|bagels?|wraps?|pitta|rolls)\b/i, 'bread'], [/\beggs?\b/i, 'eggs'],
   [/\bbutter\b/i, 'butter'], [/\b(?:cheese|cheddar|mozzarella|brie)\b/i, 'cheese'], [/\brice\b/i, 'rice'],
   [/\b(?:pasta|penne|spaghetti|fusilli|noodles?)\b/i, 'pasta'], [/\b(?:cereal|weetabix|cornflakes|porridge|oats|granola|muesli)\b/i, 'cereal'],
   [/\b(?:tinned|canned|beans|chopped tomatoes|soup)\b/i, 'canned'], [/\b(?:apples?|bananas?|oranges?|grapes|berries|pears?|lemons?)\b/i, 'fruit'],
   [/\b(?:carrots?|onions?|broccoli|potatoes?|peppers?|lettuce|cabbage|mushrooms?|spinach)\b/i, 'vegetables'],
   [/\b(?:chicken|beef|pork|lamb|mince|sausages?|bacon|rashers|ham)\b/i, 'meat'], [/\b(?:fish|salmon|cod|tuna|haddock|prawns?)\b/i, 'fish'],
-  [/\b(?:washing up|detergent|cleaner|bleach|laundry|toilet tissue|toilet roll|kitchen roll|bin bags)\b/i, 'cleaning'],
-  [/\b(?:toothpaste|shampoo|shower gel|deodorant|soap|toothbrush)\b/i, 'toiletries'], [/\b(?:nappies|baby|infant)\b/i, 'baby'],
   [/\b(?:dog|cat|pet)\b/i, 'pet'], [/\b(?:juice|water|cola|tea|coffee|squash|lemonade)\b/i, 'beverages'], [/\bfrozen\b/i, 'frozen'],
 ];
 const CATEGORY_RULES: Record<string, IllustrationKind> = {

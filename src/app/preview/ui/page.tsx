@@ -35,8 +35,8 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
   const problems = validateBasketView(view);
   if (problems.length) throw new Error(`example view failed reconciliation: ${problems.join(', ')}`);
   return <>
-    <section className="mx-auto grid max-w-[1440px] gap-8 px-4 pb-10 pt-6 sm:px-8 md:pt-10 lg:grid-cols-[1fr_minmax(0,520px)] lg:gap-12 lg:px-12 lg:pb-16 xl:grid-cols-[1fr_minmax(0,560px)]">
-      <div className="lg:pt-6">
+    <section className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 pb-10 pt-6 sm:px-8 md:pt-10 lg:grid-cols-[1fr_minmax(0,520px)] lg:gap-12 lg:px-12 lg:pb-16 xl:grid-cols-[1fr_minmax(0,560px)]">
+      <div className="min-w-0 lg:pt-6">
         <h1 className="font-sm-display text-[40px] font-extrabold leading-[1.02] tracking-[-0.035em] text-sm-forest sm:text-[56px] xl:text-[68px]">Get next week’s shop ready.</h1>
         <p className="mt-4 max-w-xl text-lg text-sm-muted sm:text-xl">Start with a list, a meal idea or last week’s receipt.</p>
         <form action={`${PREVIEW_BASE}/basket`} method="get" className="mt-6 max-w-2xl rounded-[20px] border border-sm-border-strong bg-white p-3 shadow-sm-card focus-within:border-sm-forest focus-within:ring-3 focus-within:ring-sm-action/25">
@@ -55,7 +55,7 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
         <p className="mt-3 flex items-center gap-2 text-sm text-sm-muted"><ShieldCheck aria-hidden="true" className="size-4 text-sm-forest" />No account needed to try it.</p>
         <p className="mt-1 text-xs text-sm-muted">Receipt scanning and WhatsApp are demonstrations in this preview.</p>
       </div>
-      <div>
+      <div className="min-w-0">
         <ExampleBasket view={view} makeYoursHref={`${PREVIEW_BASE}/basket?example=${view.id}`} />
         <nav aria-label="Example data (preview only)" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-sm-muted">
           <span>{view.label}.{view.dependsOn ? ` Depends on ${view.dependsOn}.` : ''}</span>
