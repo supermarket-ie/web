@@ -41,7 +41,7 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
         <p className="mt-4 max-w-xl text-lg text-sm-muted sm:text-xl">Start with a list, a meal idea or last week’s receipt.</p>
         <form action={`${PREVIEW_BASE}/basket`} method="get" className="mt-6 max-w-2xl rounded-[20px] border border-sm-border-strong bg-white p-3 shadow-sm-card focus-within:border-sm-forest focus-within:ring-3 focus-within:ring-sm-action/25">
           <label htmlFor="shop-request" className="sr-only">What do you need this week?</label>
-          <textarea id="shop-request" name="request" rows={4} placeholder="Milk, carrots, rice, tomatoes..."
+          <textarea id="shop-request" name="request" rows={3} placeholder="Milk, carrots, rice, tomatoes..."
             className="block w-full resize-y rounded-xl border-0 bg-transparent px-2 py-2 text-lg text-sm-ink placeholder:text-[#6B6B6B] focus:outline-none" />
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <button type="submit" className={buttonClass('primary', 'lg')}>Build my list<ArrowRight aria-hidden="true" className="size-5" /></button>

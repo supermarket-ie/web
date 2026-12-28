@@ -12,7 +12,6 @@ import { isOwnLabel } from '@/lib/comparison-policy';
 import { catalogueOffers } from '@/lib/product-catalogue';
 import { WEEKLY_STORE_NAMES } from '@/lib/weekly-shop';
 import { PREVIEW_BASE, requestTime } from '@/lib/ui-v1/preview-gate';
-import { packText } from '@/lib/ui-v1/pack-text';
 
 const COMPARISON: Record<string, MatchStatusKind> = { exact_product: 'verified_exact', comparable_alternative: 'similar', unverified: 'unverified', not_comparable: 'incompatible' };
 
@@ -58,11 +57,11 @@ export default async function ProductDetail({ params, searchParams }: { params: 
 
         <section aria-labelledby="other-offers" className="mt-6">
           <h2 id="other-offers" className="font-sm-display text-xl font-bold text-sm-forest">At other supermarkets</h2>
-          {offers.length <= 1 ? <p className="mt-2 text-sm text-sm-muted">No other supermarket currently has a checked price for this product.</p>
+          {offers.filter(o => o.store !== retailer).length === 0 ? <p className="mt-2 text-sm text-sm-muted">No other supermarket currently has a checked price for this product.</p>
             : <ul className="mt-2 divide-y divide-sm-border rounded-sm-card border border-sm-border bg-white">
-              {offers.map(o => <li key={o.store} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0"><p className="font-semibold">{WEEKLY_STORE_NAMES[o.store]}</p><p className="text-sm text-sm-muted">{o.name}{packText(o.name) ? '' : ''}</p>
-                  <div className="mt-1"><MatchStatus kind={COMPARISON[o.comparisonType ?? 'unverified'] ?? 'unverified'} label={o.differentPack ? 'Different pack size' : undefined} /></div></div>
+              {offers.filter(o => o.store !== retailer).map(o => <li key={o.store} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0"><p className="font-semibold">{WEEKLY_STORE_NAMES[o.store]}</p><p className="text-sm text-sm-muted">{o.name}</p>
+                  <div className="mt-1"><MatchStatus kind={COMPARISON[o.comparisonType ?? 'unverified'] ?? 'unverified'} label={o.differentPack ? 'Different pack size' : o.comparisonType === 'not_comparable' ? 'Not the same product' : undefined} /></div></div>
                 <div className="text-right"><PriceDisplay cents={Math.round(o.price * 100)} size="sm" /><div><PriceFreshness observedAt={o.observedAt} /></div></div>
               </li>)}</ul>}
           <p className="mt-2 flex gap-2 text-xs text-sm-muted"><Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />“Verified same product” means the offers were independently checked as identical. Own-brand products from different supermarkets are never listed as the same product.</p>
