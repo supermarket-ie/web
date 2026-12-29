@@ -67,26 +67,30 @@ export default async function Browse({ searchParams }: { searchParams: Promise<P
 
   return <div className="bg-white">
   <div className="mx-auto max-w-[1440px] px-4 pb-4 sm:px-8 lg:px-12">
-    <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-0.5 text-[13px] text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center">
+    <nav aria-label="Breadcrumb" className="hidden sm:block"><ol className="flex flex-wrap items-center gap-0.5 text-[13px] text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center">
       <li><Link href={PREVIEW_BASE} className="hover:underline">Home</Link></li><li aria-hidden="true"><ChevronRight className="size-3.5" /></li>
       <li><Link href={`${PREVIEW_BASE}/browse`} className="hover:underline" aria-current={!single && !params.q ? 'page' : undefined}>Browse</Link></li>
       {(single || params.q) && <><li aria-hidden="true"><ChevronRight className="size-3.5" /></li><li aria-current="page" className="font-medium text-sm-ink">{single?.name ?? 'Search'}</li></>}
     </ol></nav>
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-3 sm:pt-0">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
         <h1 className="font-sm-display text-[26px] font-extrabold leading-tight tracking-[-0.025em] text-sm-forest sm:text-[32px]">{heading}</h1>
-        <p className="text-sm text-sm-muted">{cards.length} {cards.length === 1 ? 'product' : 'products'} · {mode === 'sample' ? 'Sample prices' : 'Prices'}{newest ? `, checked ${checkedDate(newest)}` : ''} · Prices may vary by store.</p>
+        <p className="text-[13px] text-sm-muted sm:text-sm">{cards.length} {cards.length === 1 ? 'product' : 'products'} · {mode === 'sample' ? 'Sample prices' : 'Prices'}{newest ? `, checked ${checkedDate(newest)}` : ''}<span className="hidden sm:inline"> · Prices may vary by store.</span></p>
       </div>
-      <div className="flex items-center gap-2"><RetailerSwitch value={retailer ?? 'any'} /><span className="hidden lg:inline-flex"><SortSwitch value={params.sort ?? 'relevance'} /></span></div>
+      <div className="hidden items-center gap-2 lg:flex"><RetailerSwitch value={retailer ?? 'any'} /><SortSwitch value={params.sort ?? 'relevance'} /></div>
     </div>
     {corrected.length > 0 && <p className="mt-1 text-sm text-sm-info-ink">Including close matches for: {corrected.join(', ')}</p>}
     {params.replace && <p role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sm-info-bg px-4 py-2.5 text-sm text-sm-info-ink">Choose a replacement. The product you pick replaces the one in your basket.
       <Link href={`${PREVIEW_BASE}/basket`} className="inline-flex min-h-11 items-center font-semibold underline">Cancel</Link></p>}
-    <details className="group mt-3 rounded-lg bg-white ring-1 ring-sm-border lg:hidden">
+    <p className="mt-0.5 text-[13px] text-sm-muted sm:hidden">Prices may vary by store.</p>
+    <div className="mt-3 grid grid-cols-2 gap-2 lg:hidden">
+    <RetailerSwitch value={retailer ?? 'any'} fullWidth />
+    <details className="group rounded-lg bg-white ring-1 ring-sm-border open:col-span-2 open:row-start-2">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[15px] font-semibold text-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action [&::-webkit-details-marker]:hidden">
         <SlidersHorizontal aria-hidden="true" className="size-4" />Filter and sort{departments.length ? ` (${departments.length})` : ''}</summary>
       <div className="border-t border-sm-border p-4"><Filters params={params} departments={departments} idPrefix="m" /></div>
     </details>
+    </div>
     <div className="mt-4 grid gap-6 lg:grid-cols-[208px_1fr] xl:gap-8">
       <aside aria-label="Filters" className="hidden lg:block"><div className="sticky top-28 rounded-xl bg-sm-ivory/70 p-4"><Filters params={params} departments={departments} idPrefix="d" showSort={false} /></div></aside>
       <section aria-label="Products" className="min-w-0">
