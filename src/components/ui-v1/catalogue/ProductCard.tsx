@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { PREVIEW_BASE } from '@/lib/ui-v1/preview-gate';
 import { Plus } from 'lucide-react';
 import { ProductImage, type ProductImageSource } from '../imagery/ProductImage';
 import { PriceDisplay, PriceFreshness, UnitPrice } from '../Price';
@@ -15,8 +17,9 @@ export type ProductCardView = {
   status: MatchStatusKind | null;
 };
 
-export function ProductCard({ product, priority = false }: { product: ProductCardView; priority?: boolean }) {
+export function ProductCard({ product, priority = false, replaceKey }: { product: ProductCardView; priority?: boolean; replaceKey?: string | null }) {
   const basket = useBasket();
+  const router = useRouter();
   const qty = basket.quantityOf(product.id, product.retailer);
   const item = { productId: product.id, slug: product.slug, name: product.name, pack: product.pack, category: product.category,
     retailer: product.retailer, retailerName: product.retailerName, storeProductId: product.storeProductId,
@@ -37,7 +40,9 @@ export function ProductCard({ product, priority = false }: { product: ProductCar
           <PriceDisplay cents={product.priceCents} was={product.wasCents} label="No current price" />
           <div className="flex flex-wrap items-center gap-x-2"><UnitPrice unit={product.unitPrice} /><span className="text-xs text-sm-muted">{product.retailerName}</span></div>
         </div>
-        {qty === 0
+        {replaceKey ? (product.priceCents !== null && <button type="button" onClick={() => { basket.replace(replaceKey, item); router.push(`${PREVIEW_BASE}/basket`); }}
+            className="min-h-11 shrink-0 rounded-sm-button bg-sm-forest px-3 text-sm font-semibold text-white hover:bg-sm-action focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sm-action">Choose this</button>)
+        : qty === 0
           ? <button type="button" onClick={() => basket.setQuantity(item, 1)} disabled={!basket.ready}
               aria-label={`Add ${product.name} to basket`}
               className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sm-forest text-white hover:bg-sm-action focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sm-action disabled:opacity-50">
@@ -45,7 +50,7 @@ export function ProductCard({ product, priority = false }: { product: ProductCar
             </button>
           : null}
       </div>
-      {qty > 0 && <div className="mt-2"><QuantityStepper size="sm" value={qty} label={product.name} onChange={n => basket.setQuantity(item, n)} onRemove={() => basket.setQuantity(item, 0)} /></div>}
+      {!replaceKey && qty > 0 && <div className="mt-2"><QuantityStepper size="sm" value={qty} label={product.name} onChange={n => basket.setQuantity(item, n)} onRemove={() => basket.setQuantity(item, 0)} /></div>}
       <div className="mt-2"><PriceFreshness observedAt={product.observedAt} stale={product.stale} /></div>
     </div>
   </article>;

@@ -11,7 +11,7 @@ import { PREVIEW_BASE, requestTime } from '@/lib/ui-v1/preview-gate';
 import { checkedDate } from '@/lib/ui-v1/money';
 
 export const metadata = { title: 'Browse products' };
-type Params = { q?: string; department?: string | string[]; retailer?: string; sort?: string; max?: string; images?: string };
+type Params = { q?: string; department?: string | string[]; retailer?: string; sort?: string; max?: string; images?: string; replace?: string };
 const SORTS = [['relevance', 'Relevance'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low'], ['name', 'Name A–Z']] as const;
 
 function Filters({ params, departments, idPrefix }: { params: Params; departments: string[]; idPrefix: string }) {
@@ -19,6 +19,7 @@ function Filters({ params, departments, idPrefix }: { params: Params; department
     {params.q && <input type="hidden" name="q" value={params.q} />}
     {params.retailer && <input type="hidden" name="retailer" value={params.retailer} />}
     {params.images && <input type="hidden" name="images" value={params.images} />}
+    {params.replace && <input type="hidden" name="replace" value={params.replace} />}
     <fieldset>
       <legend className="font-sm-display text-lg font-bold text-sm-forest">Department</legend>
       <ul className="mt-2 divide-y divide-sm-border">{DEPARTMENTS.map(d => <li key={d.slug}>
@@ -76,6 +77,8 @@ export default async function Browse({ searchParams }: { searchParams: Promise<P
       </div>
       <div className="flex items-center gap-2"><RetailerSwitch value={retailer ?? 'any'} /></div>
     </div>
+    {params.replace && <p role="status" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sm-info-bg px-4 py-3 text-sm text-sm-info-ink">Choose a replacement. The product you pick replaces the one in your basket.
+      <Link href={`${PREVIEW_BASE}/basket`} className="font-semibold underline">Cancel</Link></p>}
     <details className="group mt-4 rounded-sm-card border border-sm-border bg-white lg:hidden">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-semibold text-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action [&::-webkit-details-marker]:hidden">
         <SlidersHorizontal aria-hidden="true" className="size-5" />Filter and sort{departments.length ? ` (${departments.length})` : ''}</summary>
@@ -90,7 +93,7 @@ export default async function Browse({ searchParams }: { searchParams: Promise<P
                 {departments.length > 0 && <Link href={`${PREVIEW_BASE}/browse${params.q ? `?q=${encodeURIComponent(params.q)}` : ''}`} className={buttonClass('ghost', 'md')}>Clear filters</Link>}</>}>
               Try a shorter search, a brand name or a general product such as “milk” or “rice”.</EmptyState>
           : <ul className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-              {cards.map((c, i) => <li key={`${c.id}-${c.retailer}`}><ProductCard product={c} priority={i < 4} /></li>)}</ul>}
+              {cards.map((c, i) => <li key={`${c.id}-${c.retailer}`}><ProductCard product={c} priority={i < 4} replaceKey={params.replace ?? null} /></li>)}</ul>}
       </section>
     </div>
   </div>;

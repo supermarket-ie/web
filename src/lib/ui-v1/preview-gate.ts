@@ -4,7 +4,7 @@
  *  - APP_ENV is development or preview (production and unset APP_ENV are refused).
  * Everything else gets a 404, so production behaviour is unchanged.
  */
-export function uiPreviewEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export function uiPreviewEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const appEnv = env.APP_ENV?.trim();
   return env.SMIE_UI_PREVIEW === '1' && (appEnv === 'development' || appEnv === 'preview');
 }
