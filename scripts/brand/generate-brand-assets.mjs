@@ -1,62 +1,64 @@
-// Generates the static Supermarket.ie brand SVGs in public/brand from one geometry file, so the React
-// BrandLogo component and the static assets can never drift apart.
+// Generates the Supermarket.ie brand SVGs in public/brand from one geometry file (shared with the React
+// BrandLogo component), so the static assets and the site header can never drift apart.
 // Usage: node scripts/brand/generate-brand-assets.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const geo = JSON.parse(readFileSync(new URL('../../src/components/ui-v1/brand/logo-geometry.json', import.meta.url), 'utf8'));
-const s = geo.symbol;
-const SW = s.viewBox[2];
+const s = geo.symbol, C = geo.colours;
+const [, , SW, SH] = s.viewBox;
 const out = new URL('../../public/brand/', import.meta.url);
 mkdirSync(out, { recursive: true });
 
-export const COLORS = { forest: '#003D19', fresh: '#3E9E16', leaf: '#5CC022', lime: '#A3E635', white: '#FFFFFF', mint: '#EAF8DF', black: '#111111' };
-
-function symbolBody({ basket, leaf, small = false }) {
-  return [
-    `<path d="${s.handle}" fill="none" stroke="${basket}" stroke-width="${small ? 14 : s.handleWidth}" stroke-linecap="round"/>`,
-    `<path d="${s.rim}" fill="${basket}"/>`,
-    `<path d="${s.body}${small ? s.slotsSmall : s.slots}" fill="${basket}" fill-rule="evenodd"/>`,
-    `<path d="${s.leafSmall}" fill="${leaf}"/>`,
-    `<path d="${s.leafLarge}" fill="${leaf}"/>`,
-  ].join('');
+export function symbolBody({ basket, leaf }) {
+  return `<path d="${s.handle}" fill="none" stroke="${basket}" stroke-width="${s.handleWidth}"/>` +
+    `<path d="${s.rim}" fill="${basket}"/>` +
+    `<path d="${s.body}${s.slots}" fill="${basket}" fill-rule="evenodd"/>` +
+    `<path d="${s.leafSmall}" fill="${leaf}"/><path d="${s.leafLarge}" fill="${leaf}"/>`;
+}
+export function wordmark({ word, ie }) {
+  return `<path d="${geo.wordmark.supermarket}" fill="${word}"/><path d="${geo.wordmark.ie}" fill="${ie}"/>`;
+}
+const svg = (w, h, body, title = 'Supermarket.ie') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-labelledby="t"><title id="t">${title}</title>${body}</svg>\n`;
+const horizontal = p => svg(geo.logo.width, geo.logo.height, symbolBody(p) + wordmark(p));
+const symbol = p => svg(SW, SH, symbolBody(p));
+/** Square icon: symbol centred with safe-area padding on a rounded (or square) tile. */
+function tile({ bg, basket, leaf, size = 512, radius = 112, padding = 0.17 }) {
+  const w = size * (1 - padding * 2), scale = w / SW, h = SH * scale;
+  return svg(size, size, `<rect width="${size}" height="${size}" rx="${radius}" fill="${bg}"/>` +
+    `<g transform="translate(${(size - w) / 2} ${(size - h) / 2}) scale(${scale})">${symbolBody({ basket, leaf })}</g>`);
 }
 
-function horizontal({ basket, leaf, word, ie, title }) {
-  // Symbol 134x112; wordmark scaled to the symbol height, baseline aligned near the basket base.
-  const { scale, gap, baseline } = geo.wordmark;
-  const width = Math.ceil(SW + gap + geo.wordmark.advance * scale + 4);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${geo.horizontalHeight}" role="img" aria-labelledby="t"><title id="t">${title}</title>` +
-    symbolBody({ basket, leaf }) +
-    `<g transform="translate(${SW + gap} ${baseline}) scale(${scale})"><path d="${geo.wordmark.supermarket}" fill="${word}"/><path d="${geo.wordmark.ie}" fill="${ie}"/></g></svg>\n`;
-}
+const colour = { basket: C.forest, leaf: C.leaf, word: C.forest, ie: C.leaf };
+const reversed = { basket: C.white, leaf: C.leaf, word: C.white, ie: C.leaf };
+const mono = { basket: C.black, leaf: C.black, word: C.black, ie: C.black };
+const monoWhite = { basket: C.white, leaf: C.white, word: C.white, ie: C.white };
+const appIcon = { bg: C.forest, basket: C.white, leaf: C.leaf };
 
-function symbolSvg({ basket, leaf, small = false, title = 'Supermarket.ie' }) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} 112" role="img" aria-labelledby="t"><title id="t">${title}</title>${symbolBody({ basket, leaf, small })}</svg>\n`;
-}
-
-function tile({ bg, basket, leaf, size = 512, radius = 112, small = false, padding = 0.16 }) {
-  // Square application icon: symbol centred on a rounded tile with safe-area padding.
-  const pad = size * padding, w = size - pad * 2, h = w * 112 / SW;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" aria-labelledby="t"><title id="t">Supermarket.ie</title>` +
-    `<rect width="${size}" height="${size}" rx="${radius}" fill="${bg}"/>` +
-    `<g transform="translate(${pad} ${(size - h) / 2}) scale(${w / SW})">${symbolBody({ basket, leaf, small })}</g></svg>\n`;
-}
-
-const C = COLORS;
 const files = {
-  'logo-horizontal.svg': horizontal({ basket: C.forest, leaf: C.leaf, word: C.forest, ie: C.fresh, title: 'Supermarket.ie' }),
-  'logo-reversed.svg': horizontal({ basket: C.white, leaf: C.lime, word: C.white, ie: C.lime, title: 'Supermarket.ie' }),
-  'logo-mono.svg': horizontal({ basket: C.black, leaf: C.black, word: C.black, ie: C.black, title: 'Supermarket.ie' }),
-  'logo-mono-white.svg': horizontal({ basket: C.white, leaf: C.white, word: C.white, ie: C.white, title: 'Supermarket.ie' }),
-  'symbol.svg': symbolSvg({ basket: C.forest, leaf: C.leaf }),
-  'symbol-reversed.svg': symbolSvg({ basket: C.white, leaf: C.lime }),
-  'symbol-mono.svg': symbolSvg({ basket: C.black, leaf: C.black }),
-  // Small sizes: wider slots and handle so the three slots survive at 16-32 px.
-  'favicon.svg': tile({ bg: C.white, basket: C.forest, leaf: C.leaf, size: 64, radius: 14, small: true, padding: 0.05 }),
-  'app-icon.svg': tile({ bg: C.forest, basket: C.white, leaf: C.lime }),
+  'logo-horizontal.svg': horizontal(colour),            // main website header
+  'logo-reversed.svg': horizontal(reversed),            // dark backgrounds
+  'logo-mono.svg': horizontal(mono),                    // print
+  'logo-mono-white.svg': horizontal(monoWhite),
+  'symbol.svg': symbol(colour),
+  'symbol-reversed.svg': symbol(reversed),
+  'symbol-mono.svg': symbol(mono),
+  'app-icon.svg': tile(appIcon),                        // app icon: dark green, white basket, green leaves
+  'favicon.svg': tile({ ...appIcon, size: 64, radius: 14, padding: 0.08 }),
+  'apple-touch-icon.svg': tile({ ...appIcon, size: 180, radius: 0, padding: 0.16 }),
   'app-icon-light.svg': tile({ bg: C.white, basket: C.forest, leaf: C.leaf }),
   'app-icon-mint.svg': tile({ bg: C.mint, basket: C.forest, leaf: C.leaf }),
-  'apple-touch-icon.svg': tile({ bg: C.forest, basket: C.white, leaf: C.lime, size: 180, radius: 0 }),
 };
-for (const [name, svg] of Object.entries(files)) writeFileSync(new URL(name, out), svg);
-console.log(`wrote ${Object.keys(files).length} files to public/brand`);
+for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, out), body);
+
+// Review board laid out like the approved artwork (1024 x 682), for side-by-side approval.
+const board = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 682" width="1024" height="682">` +
+  `<rect width="1024" height="207" fill="#FFFFFF"/><g transform="translate(103 38)">${symbolBody(colour)}${wordmark(colour)}</g>` +
+  `<rect y="207" width="1024" height="206" fill="${C.forest}"/><g transform="translate(103 245)">${symbolBody(reversed)}${wordmark(reversed)}</g>` +
+  `<rect y="413" width="1024" height="269" fill="#FDF6EC"/>` +
+  `<g transform="translate(55 478) scale(1.0)">${symbolBody({ basket: C.black, leaf: C.black })}</g>` +
+  [[290, C.white, C.forest], [535, C.forest, C.white], [782, C.mint, C.forest]].map(([x, bg, basket]) =>
+    `<rect x="${x}" y="452" width="205" height="190" rx="28" fill="${bg}"/><g transform="translate(${x + 22} ${496}) scale(0.88)">${symbolBody({ basket, leaf: C.leaf })}</g>`).join('') +
+  `</svg>\n`;
+writeFileSync(new URL('review-board.svg', out), board);
+console.log(`wrote ${Object.keys(files).length + 1} files to public/brand`);
