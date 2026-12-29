@@ -1,7 +1,7 @@
 'use client';
 import { ChevronDown } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-export const SORTS = [['relevance', 'Relevance'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low'], ['name', 'Name A–Z']] as const;
+import { SORTS } from '@/lib/ui-v1/sorts';
 /** Sort kept in the URL (?sort=). Without JavaScript the filter form carries the same choice. */
 export function SortSwitch({ value }: { value: string }) {
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
