@@ -60,7 +60,7 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
         <nav aria-label="Example data (preview only)" className="mt-3 flex flex-wrap items-center gap-2 text-xs text-sm-muted">
           <span>{view.label}.{view.dependsOn ? ` Depends on ${view.dependsOn}.` : ''}</span>
           {(['live', 'A', 'B', 'C', 'D'] as const).map(id => <Link key={id} href={`${PREVIEW_BASE}?example=${id}`} aria-current={view.id === id ? 'true' : undefined}
-            className="rounded-full px-2.5 py-1 font-semibold ring-1 ring-sm-border hover:bg-white aria-[current=true]:bg-sm-forest aria-[current=true]:text-white">{id === 'live' ? 'Live' : id}</Link>)}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 font-semibold ring-1 ring-sm-border hover:bg-white aria-[current=true]:bg-sm-forest aria-[current=true]:text-white">{id === 'live' ? 'Live' : id}</Link>)}
         </nav>
       </div>
     </section>

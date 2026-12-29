@@ -12,7 +12,7 @@ export function viewToItems(view: ExampleBasketView): BasketItem[] {
   return view.lines.map(line => {
     const base: BasketItem = {
       productId: line.id, slug: line.id, name: line.product ?? line.requested, pack: line.pack, category: line.category,
-      retailer, retailerName: view.retailerName ?? WEEKLY_STORE_NAMES[retailer as WeeklyStore], storeProductId: `${retailer}:${line.id}`,
+      retailer, retailerName: view.retailerName ?? WEEKLY_STORE_NAMES[retailer as WeeklyStore], storeProductId: null, // fixtures carry no real offer id
       priceCents: line.status === 'missing' || line.status === 'expired' ? null : line.priceCents, observedAt: line.observedAt,
       quantity: line.quantity, packs: line.packs, ownBrand: line.ownBrand, requested: line.product && line.product !== line.requested ? line.requested : null,
       reason: line.reason,
