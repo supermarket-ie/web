@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ArrowLeft, Check, RotateCcw, Undo2 } from 'lucide-react';
 import { useBasket } from '../basket/BasketProvider';
 import { ProductImage } from '../imagery/ProductImage';
@@ -25,12 +25,12 @@ export function ShoppingMode({ now }: { now: number }) {
   const notCounted = basket.items.filter(i => !counted.includes(i) && i.status !== 'skipped');
   const retailer = basket.totals.primary;
   const shopping = counted.filter(i => i.retailer === retailer?.retailer);
-  const groups = useMemo(() => {
+  const groups = (() => {
     const map = new Map<string, BasketItem[]>();
     for (const item of shopping) { const d = departmentOf(item.category)?.name ?? 'Other'; map.set(d, [...(map.get(d) ?? []), item]); }
     const order = (name: string) => { const i = DEPARTMENTS.findIndex(d => d.name === name); return i === -1 ? 99 : i; };
     return [...map.entries()].sort((a, b) => order(a[0]) - order(b[0]));
-  }, [shopping]);
+  })();
   const isPicked = (item: BasketItem) => picked.includes(lineKey(item));
   const pickedItems = shopping.filter(isPicked);
   const pickedCents = pickedItems.reduce((s, i) => s + lineCents(i), 0);

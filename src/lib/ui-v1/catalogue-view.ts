@@ -73,3 +73,14 @@ export function cardView(product: CatalogueProduct, opts: { retailer: WeeklyStor
 }
 
 export const isWeeklyStore = (v: unknown): v is WeeklyStore => typeof v === 'string' && (WEEKLY_STORES as readonly string[]).includes(v);
+
+/** Compact current-offer index for client-side repricing (repeat a list, receipt to list). Integer cents. */
+export function priceIndexOf(products: CatalogueProduct[]): import('./repeat').PriceIndex {
+  const index: import('./repeat').PriceIndex = {};
+  for (const p of products) for (const store of WEEKLY_STORES) {
+    const o = p.offers[store];
+    if (!o) continue;
+    (index[p.id] ??= {})[store] = { name: o.name, pack: packText(o.name), priceCents: Math.round(o.price * 100), observedAt: o.observedAt, storeProductId: o.storeProductId ?? null };
+  }
+  return index;
+}
