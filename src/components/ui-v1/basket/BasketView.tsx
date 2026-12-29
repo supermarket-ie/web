@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { takeProposedBasket } from '@/lib/ui-v1/pending-seed';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, ClipboardCopy, ExternalLink, Printer, RotateCcw, Save, Search, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useBasket } from './BasketProvider';
@@ -93,13 +95,20 @@ export function BasketView({ seed, seedLabel, now }: { seed: BasketItem[] | null
   const [, setLists] = useSavedLists();
   const [notice, setNotice] = useState('');
   const seeded = useRef(false);
-  const [offerSeed, setOfferSeed] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const [offer, setOffer] = useState<{ items: BasketItem[]; label: string } | null>(null);
   useEffect(() => {
-    if (!basket.ready || seeded.current || !seed?.length) return;
+    if (!basket.ready || seeded.current) return;
     seeded.current = true;
-    if (basket.items.length === 0) basket.load(seed, seedLabel ?? 'Shop');
-    else queueMicrotask(() => setOfferSeed(true));
-  }, [basket, seed, seedLabel]);
+    // One proposal per visit: from the URL (example / typed list) or from a hand-off (repeat, receipt).
+    const proposal = takeProposedBasket() ?? (seed?.length ? { items: seed, label: seedLabel ?? 'Shop' } : null);
+    // Drop seed parameters from the URL so refresh and Back never propose it again.
+    if (seed?.length) router.replace(pathname, { scroll: false });
+    if (!proposal) return;
+    if (basket.items.length === 0) basket.load(proposal.items, proposal.label);
+    else queueMicrotask(() => setOffer(proposal));
+  }, [basket, seed, seedLabel, router, pathname]);
   const groups = useMemo(() => {
     const g = { review: [] as BasketItem[], counted: [] as BasketItem[], other: [] as Array<[BasketItem, string]> };
     for (const item of basket.items) {
@@ -118,9 +127,9 @@ export function BasketView({ seed, seedLabel, now }: { seed: BasketItem[] | null
   return <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-8 lg:px-12">
     <h1 className="font-sm-display text-[32px] font-extrabold leading-tight tracking-[-0.03em] text-sm-forest sm:text-[48px]">Your shopping basket</h1>
     {basket.recovered && <p role="status" className="mt-3 rounded-xl bg-sm-warning-bg px-3 py-2 text-sm font-medium text-sm-warning-ink">Some saved basket data could not be read and was left out.</p>}
-    {offerSeed && seed && <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm-card border border-sm-border bg-white p-4">
-      <p className="text-sm">Replace your current basket with <strong>{seedLabel}</strong>?</p>
-      <div className="flex gap-2"><Button size="sm" onClick={() => { basket.load(seed, seedLabel ?? 'Shop'); setOfferSeed(false); }}>Replace basket</Button><Button size="sm" tone="ghost" onClick={() => setOfferSeed(false)}>Keep my basket</Button></div></div>}
+    {offer && <div role="alertdialog" aria-labelledby="replace-q" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm-card border border-sm-warning-ink/30 bg-sm-warning-bg p-4" data-testid="replace-prompt">
+      <p id="replace-q" className="text-sm text-sm-warning-ink">You already have {basket.totals.productCount} {basket.totals.productCount === 1 ? 'product' : 'products'} in your basket. Replace it with <strong>{offer.label}</strong> ({offer.items.length} products)?</p>
+      <div className="flex gap-2"><Button size="sm" onClick={() => { basket.load(offer.items, offer.label); setOffer(null); }}>Replace basket</Button><Button size="sm" tone="secondary" onClick={() => setOffer(null)} autoFocus>Keep my basket</Button></div></div>}
     {basket.lastRemoved && <p role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-2 text-sm ring-1 ring-sm-border">Removed {basket.lastRemoved.name}.
       <button type="button" onClick={basket.undoRemove} className="inline-flex min-h-11 items-center gap-1 font-semibold text-sm-action hover:underline"><RotateCcw aria-hidden="true" className="size-4" />Undo</button></p>}
 

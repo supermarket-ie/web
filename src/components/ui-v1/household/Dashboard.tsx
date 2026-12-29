@@ -10,6 +10,7 @@ import { repeatList, type PriceIndex, type RepeatChange } from '@/lib/ui-v1/repe
 import type { BasketItem } from '@/lib/ui-v1/basket-model';
 import { checkedDate, formatCents } from '@/lib/ui-v1/money';
 import { PREVIEW_BASE } from '@/lib/ui-v1/preview-gate';
+import { proposeBasket } from '@/lib/ui-v1/pending-seed';
 import { WEEKLY_STORE_NAMES, type WeeklyStore } from '@/lib/weekly-shop';
 import { useRouter } from 'next/navigation';
 
@@ -45,7 +46,7 @@ export function Dashboard({ previous, index, now, demoName }: { previous: { save
         <div className="flex items-start justify-between gap-3"><h2 id="this-week" className="font-sm-display text-2xl font-extrabold text-sm-forest">This week’s shop</h2>
           {t && <span className="text-sm font-semibold text-sm-forest">{t.retailerName}</span>}</div>
         {!t ? <div className="mt-3"><p className="text-sm-muted">Nothing in this week’s basket yet.</p>
-            <div className="mt-3 flex flex-wrap gap-2"><Button onClick={() => { basket.load(repeat.items, 'Last shop'); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat last shop</Button><ButtonLink tone="secondary" href={PREVIEW_BASE}>Start a new list</ButtonLink></div></div>
+            <div className="mt-3 flex flex-wrap gap-2"><Button onClick={() => { proposeBasket(repeat.items, 'Last shop'); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat last shop</Button><ButtonLink tone="secondary" href={PREVIEW_BASE}>Start a new list</ButtonLink></div></div>
           : <div className="mt-3 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
             <div><p className="text-sm text-sm-forest">{t.confirmed} of {t.requested} products priced</p>
               <p className="font-sm-display text-5xl font-extrabold tracking-[-0.03em] text-sm-forest tabular-nums">{t.subtotalCents !== null ? formatCents(t.subtotalCents) : '—'}</p>
@@ -72,7 +73,7 @@ export function Dashboard({ previous, index, now, demoName }: { previous: { save
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 id="last" className="font-sm-display text-xl font-bold text-sm-forest">{last.name}</h2>
             <p className="text-sm text-sm-muted">{last.items.length} products · saved {checkedDate(last.savedAt)} · repriced with today’s prices</p></div>
-          <Button onClick={() => { basket.load(repeat.items, 'Last shop'); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat this shop</Button>
+          <Button onClick={() => { proposeBasket(repeat.items, 'Last shop'); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat this shop</Button>
         </div>
         <h3 className="mt-4 text-sm font-semibold text-sm-forest">Changes since then ({repeat.changes.length})</h3>
         <div className="mt-1"><ChangeList changes={repeat.changes} /></div>
@@ -88,7 +89,6 @@ export function Dashboard({ previous, index, now, demoName }: { previous: { save
 }
 
 export function Lists({ previous, index, now }: { previous: { savedAt: string; items: BasketItem[] }; index: PriceIndex; now: number }) {
-  const basket = useBasket();
   const [lists, setLists] = useSavedLists();
   const router = useRouter();
   const all = [...lists.map(l => ({ id: l.id, name: l.name, savedAt: l.savedAt, items: l.items, sample: false })), { id: 'sample', name: 'Last week’s shop (sample)', savedAt: previous.savedAt, items: previous.items, sample: true }];
@@ -98,7 +98,7 @@ export function Lists({ previous, index, now }: { previous: { savedAt: string; i
     <ul className="mt-5 space-y-4">{all.map(l => { const r = repeatList(l.items, index, now); return <li key={l.id} className="rounded-sm-card border border-sm-border bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 className="font-sm-display text-lg font-bold text-sm-forest">{l.name}</h2><p className="text-sm text-sm-muted">{l.items.length} products · saved {checkedDate(l.savedAt)}{l.sample ? ' · demonstration' : ''}</p></div>
-        <div className="flex gap-2"><Button size="sm" onClick={() => { basket.load(r.items, l.name); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat</Button>
+        <div className="flex gap-2"><Button size="sm" onClick={() => { proposeBasket(r.items, l.name); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat</Button>
           {!l.sample && <Button size="sm" tone="ghost" onClick={() => setLists(ls => ls.filter(x => x.id !== l.id))}>Delete</Button>}</div>
       </div>
       <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-sm-action">{r.changes.length} {r.changes.length === 1 ? 'change' : 'changes'} since saved</summary><ChangeList changes={r.changes} /></details>

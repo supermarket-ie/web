@@ -2,7 +2,6 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CircleAlert, ImageUp, ReceiptText } from 'lucide-react';
-import { useBasket } from '../basket/BasketProvider';
 import { Button } from '../Button';
 import { DEMO_RECEIPT } from '@/lib/ui-v1/fixtures/household';
 import type { PriceIndex } from '@/lib/ui-v1/repeat';
@@ -10,6 +9,7 @@ import type { BasketItem } from '@/lib/ui-v1/basket-model';
 import { checkedDate, formatCents } from '@/lib/ui-v1/money';
 import { HOMEPAGE_EXAMPLE_ITEMS } from '@/lib/homepage-shop-example';
 import { PREVIEW_BASE } from '@/lib/ui-v1/preview-gate';
+import { proposeBasket } from '@/lib/ui-v1/pending-seed';
 
 type Row = { id: string; text: string; productId: string; matched: string; quantity: number; paidCents: number; confidence: 'high' | 'low'; confirmed: boolean };
 const STEPS = ['Reading the receipt', 'Finding the supermarket and date', 'Matching products', 'Checking today’s prices'];
@@ -19,7 +19,6 @@ const STEPS = ['Reading the receipt', 'Finding the supermarket and date', 'Match
  * read. Recognition is simulated with a fixed sample receipt. Paid prices are kept separate from today's prices.
  */
 export function ReceiptDemo({ index }: { index: PriceIndex }) {
-  const basket = useBasket();
   const router = useRouter();
   const [stage, setStage] = useState<'start' | 'processing' | 'review'>('start');
   const [photo, setPhoto] = useState<string | null>(null);
@@ -45,7 +44,7 @@ export function ReceiptDemo({ index }: { index: PriceIndex }) {
         storeProductId: c?.storeProductId ?? null, priceCents: c?.priceCents ?? null, observedAt: c?.observedAt ?? null, quantity: r.quantity,
         status: r.confirmed ? 'confirmed' : 'needs_approval', reason: r.confirmed ? null : `Is “${r.text}” this product?`, requested: r.confirmed ? null : r.text };
     });
-    basket.load(items, 'Receipt list');
+    proposeBasket(items, 'your receipt list');
     router.push(`${PREVIEW_BASE}/basket`);
   };
 
