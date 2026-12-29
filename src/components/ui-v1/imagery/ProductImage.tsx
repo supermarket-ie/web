@@ -19,11 +19,11 @@ type Size = 'thumb' | 'card' | 'detail';
 
 const FRAME: Record<Size, string> = {
   thumb: 'size-12 rounded-lg',
-  card: 'aspect-[5/4] w-full rounded-lg',
+  card: 'aspect-[4/3] w-full rounded-lg',
   detail: 'aspect-square w-full rounded-xl',
 };
 const PX: Record<Size, number> = { thumb: 48, card: 220, detail: 520 };
-const ICON: Record<Size, string> = { thumb: 'size-9', card: 'h-[58%] w-auto', detail: 'h-[46%] w-auto' };
+const ICON: Record<Size, string> = { thumb: 'size-9', card: 'h-[54%] w-auto', detail: 'h-[46%] w-auto' };
 
 function Img({ src, alt, size, priority, onFail }: { src: string; alt: string; size: Size; priority: boolean; onFail: () => void }) {
   const [loaded, setLoaded] = useState(false);

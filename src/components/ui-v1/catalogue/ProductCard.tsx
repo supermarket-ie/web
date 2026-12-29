@@ -1,14 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import { Plus, TriangleAlert } from 'lucide-react';
 import { PREVIEW_BASE } from '@/lib/ui-v1/preview-gate';
 import { ProductImage, type ProductImageSource } from '../imagery/ProductImage';
-import { PriceFreshness, UnitPrice } from '../Price';
+import { UnitPrice } from '../Price';
 import { MatchStatus, type MatchStatusKind } from '../MatchStatus';
 import { QuantityStepper } from '../QuantityStepper';
 import { useBasket } from '../basket/BasketProvider';
-import { formatCents } from '@/lib/ui-v1/money';
+import { checkedDate, formatCents } from '@/lib/ui-v1/money';
 import { nameParts } from '@/lib/ui-v1/product-name';
 
 export type ProductCardView = {
@@ -55,7 +55,8 @@ export function ProductCard({ product, priority = false, replaceKey }: { product
             ? <p className="flex items-baseline gap-1.5"><span className="text-[19px] font-extrabold leading-none tracking-[-0.02em] text-sm-forest tabular-nums">{formatCents(product.priceCents)}</span>
                 {product.wasCents !== null && product.wasCents > product.priceCents && <s className="text-xs text-sm-muted tabular-nums">{formatCents(product.wasCents)}</s>}</p>
             : <p className="text-sm font-semibold text-sm-muted">No current price</p>}
-          <p className="mt-1 flex flex-wrap gap-x-1.5 text-xs text-sm-muted"><UnitPrice unit={product.unitPrice} />{product.unitPrice && <span aria-hidden="true">·</span>}<span>{product.retailerName}</span></p>
+          <p className="mt-1 h-4 text-xs leading-4 text-sm-muted"><UnitPrice unit={product.unitPrice} /></p>
+          <p className="truncate text-xs leading-4 text-sm-muted">{product.retailerName}</p>
         </div>
         <div className="relative z-10 shrink-0">
           {replaceKey ? (product.priceCents !== null && <button type="button" onClick={() => { basket.replace(replaceKey, item); router.push(`${PREVIEW_BASE}/basket`); }}
@@ -66,7 +67,7 @@ export function ProductCard({ product, priority = false, replaceKey }: { product
         </div>
       </div>
       {!replaceKey && qty > 0 && <div className="relative z-10 mt-2"><QuantityStepper size="sm" value={qty} label={product.name} onChange={n => basket.setQuantity(item, n)} onRemove={() => basket.setQuantity(item, 0)} /></div>}
-      {product.stale && <div className="mt-1.5"><PriceFreshness observedAt={product.observedAt} stale /></div>}
+      {product.stale && product.observedAt && <p className="mt-1.5 flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-sm-warning-ink"><TriangleAlert aria-hidden="true" className="size-3" />Price from {checkedDate(product.observedAt)}<span className="sr-only">, may be out of date</span></p>}
     </div>
   </article>;
 }
