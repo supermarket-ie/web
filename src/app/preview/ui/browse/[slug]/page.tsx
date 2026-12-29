@@ -28,7 +28,7 @@ export default async function ProductDetail({ params, searchParams }: { params: 
   const dept = departmentOf(product.category);
   const ownLabel = offer ? isOwnLabel(offer.name) : false;
   return <div className="mx-auto max-w-[1200px] px-4 pt-5 sm:px-8 lg:px-12">
-    <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-1 text-sm text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+    <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-1 text-sm text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center">
       <li><Link href={PREVIEW_BASE} className="hover:underline">Home</Link></li><li aria-hidden="true"><ChevronRight className="size-4" /></li>
       <li><Link href={`${PREVIEW_BASE}/browse`} className="hover:underline">Browse</Link></li>
       {dept && <><li aria-hidden="true"><ChevronRight className="size-4" /></li><li><Link href={`${PREVIEW_BASE}/browse?department=${dept.slug}`} className="hover:underline">{dept.name}</Link></li></>}

@@ -64,7 +64,7 @@ export default async function Browse({ searchParams }: { searchParams: Promise<P
   const newest = cards.map(c => c.observedAt).filter(Boolean).sort().at(-1);
 
   return <div className="mx-auto max-w-[1440px] px-4 pt-5 sm:px-8 lg:px-12">
-    <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-1 text-sm text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+    <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-1 text-sm text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center">
       <li><Link href={PREVIEW_BASE} className="hover:underline">Home</Link></li><li aria-hidden="true"><ChevronRight className="size-4" /></li>
       <li><Link href={`${PREVIEW_BASE}/browse`} className="hover:underline" aria-current={!single && !params.q ? 'page' : undefined}>Browse</Link></li>
       {(single || params.q) && <><li aria-hidden="true"><ChevronRight className="size-4" /></li><li aria-current="page" className="font-medium text-sm-ink">{single?.name ?? 'Search'}</li></>}

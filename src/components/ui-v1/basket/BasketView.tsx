@@ -44,7 +44,7 @@ function CountedLine({ item }: { item: BasketItem }) {
   return <li data-line-status={item.status ?? 'confirmed'} className="grid grid-cols-[56px_1fr] gap-3 border-b border-sm-border py-4 last:border-0 sm:grid-cols-[56px_1fr_auto_auto] sm:items-center sm:gap-4">
     <ProductImage name={item.name} category={item.category} size="thumb" />
     <div className="min-w-0">
-      <Link href={item.slug ? `${PREVIEW_BASE}/browse/${item.slug}` : '#'} className="font-semibold text-sm-ink hover:underline">{item.name}</Link>
+      <Link href={item.slug ? `${PREVIEW_BASE}/browse/${item.slug}` : '#'} className="inline-flex min-h-11 items-center font-semibold text-sm-ink hover:underline">{item.name}</Link>
       <p className="text-sm text-sm-muted">{[item.pack, `${formatCents(item.priceCents!)} each`, item.retailerName].filter(Boolean).join(' · ')}</p>
       <div className="mt-1 flex flex-wrap gap-1.5">{item.status === 'accepted' && <MatchStatus kind="accepted" />}{item.ownBrand && <MatchStatus kind="own_brand" />}
         {(item.packs ?? 1) > 1 && <span className="text-xs text-sm-muted">{item.packs} packs per item</span>}</div>
