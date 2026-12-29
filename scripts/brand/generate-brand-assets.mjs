@@ -51,14 +51,16 @@ const files = {
 };
 for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, out), body);
 
-// Review board laid out like the approved artwork (1024 x 682), for side-by-side approval.
-const board = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 682" width="1024" height="682">` +
-  `<rect width="1024" height="207" fill="#FFFFFF"/><g transform="translate(103 38)">${symbolBody(colour)}${wordmark(colour)}</g>` +
-  `<rect y="207" width="1024" height="206" fill="${C.forest}"/><g transform="translate(103 245)">${symbolBody(reversed)}${wordmark(reversed)}</g>` +
-  `<rect y="413" width="1024" height="269" fill="#FDF6EC"/>` +
-  `<g transform="translate(55 478) scale(1.0)">${symbolBody({ basket: C.black, leaf: C.black })}</g>` +
-  [[290, C.white, C.forest], [535, C.forest, C.white], [782, C.mint, C.forest]].map(([x, bg, basket]) =>
-    `<rect x="${x}" y="452" width="205" height="190" rx="28" fill="${bg}"/><g transform="translate(${x + 22} ${496}) scale(0.88)">${symbolBody({ basket, leaf: C.leaf })}</g>`).join('') +
-  `</svg>\n`;
+// Review sheet: header logo at the supplied artwork's size (1024 x 158), reversed, mono and the icons.
+const L = geo.logo;
+const row = (y, bg, p) => `<rect y="${y}" width="${L.width}" height="${L.height + 40}" fill="${bg}"/><g transform="translate(0 ${y + 20})">${symbolBody(p)}${wordmark(p)}</g>`;
+const icons = [[C.forest, C.white], [C.white, C.forest], [C.mint, C.forest]].map(([bg, basket], i) => {
+  const x = 260 + i * 200, size = 160, w = size * 0.7, sc = w / SW;
+  return `<rect x="${x}" y="${3 * (L.height + 40) + 20}" width="${size}" height="${size}" rx="34" fill="${bg}" stroke="#E5E7EB"/><g transform="translate(${x + (size - w) / 2} ${3 * (L.height + 40) + 20 + (size - SH * sc) / 2}) scale(${sc})">${symbolBody({ basket, leaf: C.leaf })}</g>`;
+}).join('');
+const board = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.width} ${3 * (L.height + 40) + 200}">` +
+  row(0, '#FFFFFF', colour) + row(L.height + 40, C.forest, reversed) + row(2 * (L.height + 40), '#FFFFFF', mono) +
+  `<rect y="${3 * (L.height + 40)}" width="${L.width}" height="200" fill="#FDF6EC"/>` +
+  `<g transform="translate(40 ${3 * (L.height + 40) + 30}) scale(0.62)">${symbolBody({ basket: C.black, leaf: C.black })}</g>` + icons + `</svg>\n`;
 writeFileSync(new URL('review-board.svg', out), board);
 console.log(`wrote ${Object.keys(files).length + 1} files to public/brand`);
