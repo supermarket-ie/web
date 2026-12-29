@@ -18,6 +18,7 @@ export function AppHeader({ searchDefault = '' }: { searchDefault?: string }) {
       <div className="hidden flex-1 md:block md:max-w-xl lg:mx-auto"><ProductSearch defaultValue={searchDefault} /></div>
       <nav aria-label="Account" className="ml-auto flex items-center gap-1 sm:gap-2">
         <Link href={`${PREVIEW_BASE}/lists`} className={`${link} hidden md:inline-flex`}><ClipboardList aria-hidden="true" className="size-5" />My lists</Link>
+        <Link href={`${PREVIEW_BASE}/dashboard`} className={`${link} hidden lg:inline-flex`}>Household</Link>
         <Link href={`${PREVIEW_BASE}/sign-in`} className={`${link} hidden sm:inline-flex`}><UserRound aria-hidden="true" className="size-5" />Sign in</Link>
         <span className="hidden md:inline-flex"><BasketButton /></span>
         <span className="md:hidden"><BasketButton compact /></span>
