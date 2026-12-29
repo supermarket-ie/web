@@ -4,19 +4,19 @@
  */
 export type IllustrationKind =
   | 'milk' | 'bread' | 'eggs' | 'butter' | 'cheese' | 'rice' | 'pasta' | 'cereal' | 'fruit' | 'vegetables'
-  | 'meat' | 'fish' | 'canned' | 'beverages' | 'frozen' | 'cleaning' | 'toiletries' | 'baby' | 'pet' | 'general';
+  | 'meat' | 'fish' | 'canned' | 'soup' | 'beverages' | 'frozen' | 'cleaning' | 'toiletRoll' | 'wipes' | 'toiletries' | 'baby' | 'pet' | 'general';
 
 export const ILLUSTRATION_LABELS: Record<IllustrationKind, string> = {
   milk: 'Milk', bread: 'Bread', eggs: 'Eggs', butter: 'Butter', cheese: 'Cheese', rice: 'Rice', pasta: 'Pasta',
   cereal: 'Cereal', fruit: 'Fruit', vegetables: 'Vegetables', meat: 'Meat', fish: 'Fish', canned: 'Tinned food',
-  beverages: 'Drinks', frozen: 'Frozen food', cleaning: 'Household cleaning', toiletries: 'Toiletries', baby: 'Baby products',
+  beverages: 'Drinks', frozen: 'Frozen food', cleaning: 'Washing-up and cleaning', toiletRoll: 'Toilet roll', wipes: 'Wipes', soup: 'Soup', toiletries: 'Toiletries', baby: 'Baby products',
   pet: 'Pet food', general: 'Groceries',
 };
 
 const BG: Record<IllustrationKind, string> = {
   milk: '#EAF4FB', bread: '#FBF0DF', eggs: '#FBF4E4', butter: '#FFF6D6', cheese: '#FFF3D1', rice: '#F3F1EA', pasta: '#FBF0DF',
   cereal: '#FBEEDD', fruit: '#FDECEA', vegetables: '#EAF8DF', meat: '#FBE9E7', fish: '#E8F3F7', canned: '#FDEEE8',
-  beverages: '#EAF4FB', frozen: '#EAF2FB', cleaning: '#EAF8DF', toiletries: '#EEF0FB', baby: '#F6EEFB', pet: '#FBF0E6', general: '#EAF8DF',
+  beverages: '#EAF4FB', frozen: '#EAF2FB', cleaning: '#EAF8DF', toiletRoll: '#F1F4F8', wipes: '#EEF6F4', soup: '#FBEEE4', toiletries: '#EEF0FB', baby: '#F6EEFB', pet: '#FBF0E6', general: '#EAF8DF',
 };
 
 const P = { stroke: '#003D19', strokeWidth: 3, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -39,16 +39,19 @@ const ART: Record<IllustrationKind, React.ReactNode> = {
   beverages: <><path {...P} d="M42 14h12v11l6 10v39a6 6 0 0 1-6 6H42a6 6 0 0 1-6-6V35l6-10z" /><path {...P} d="M36 50h24M36 62h24" /></>,
   frozen: <><path {...P} d="M48 18v60M22 33l52 30M22 63l52-30" /><path {...P} d="M41 22l7 6 7-6M41 74l7-6 7 6M20 42l9-1-3-8M76 54l-9 1 3 8M20 54l9 1-3 8M76 42l-9-1 3-8" /></>,
   cleaning: <><path {...P} d="M42 24h12v12H42z" /><path {...P} d="M34 36h28v38a7 7 0 0 1-7 7H41a7 7 0 0 1-7-7z" /><path {...P} d="M48 48c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" /><circle {...P} cx="70" cy="28" r="3" /><circle {...P} cx="76" cy="40" r="2" /></>,
+  toiletRoll: <><ellipse {...P} cx="40" cy="30" rx="16" ry="7" /><path {...P} d="M24 30v38c0 3.9 7.2 7 16 7s16-3.1 16-7V30" /><ellipse {...P} cx="40" cy="30" rx="5" ry="2.2" /><path {...P} d="M56 58h18v10H56" /><path {...P} d="M64 58v10" /></>,
+  wipes: <><rect {...P} x="18" y="34" width="60" height="38" rx="9" /><path {...P} d="M36 34c2-8 22-8 24 0" /><path {...P} d="M38 30c4-6 16-6 20 0" /><path {...P} d="M30 56h36M30 64h24" /></>,
+  soup: <><path {...P} d="M18 48h60a30 26 0 0 1-60 0z" /><path {...P} d="M14 48h68" /><path {...P} d="M38 38c-3-4 3-6 0-10M48 38c-3-4 3-6 0-10M58 38c-3-4 3-6 0-10" /><path {...P} d="M36 78h24" /></>,
   toiletries: <><path {...P} d="M18 38h46l12 10-12 10H18z" /><path {...P} d="M76 44h6v8h-6" /><path {...P} d="M18 38v20M28 44h20" /></>,
   baby: <><path {...P} d="M38 38h20v36a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7z" /><path {...P} d="M41 38c0-9 3-15 7-17 4 2 7 8 7 17" /><path {...P} d="M36 38h24M38 52h8M38 62h8" /></>,
   pet: <><path {...P} d="M18 62h60l-7 14H25z" /><ellipse {...P} cx="48" cy="40" rx="7" ry="6" /><circle {...P} cx="36" cy="30" r="4" /><circle {...P} cx="48" cy="24" r="4" /><circle {...P} cx="60" cy="30" r="4" /></>,
   general: <><path {...P} d="M24 34h48l-4 44H28z" /><path {...P} d="M38 34v-6a10 10 0 0 1 20 0v6" /><path d="M58 22c5-6 12-7 16-4-3 6-10 7-16 4z" fill={leaf} /></>,
 };
 
-export function CategoryIllustration({ kind, className = '', decorative = true }: { kind: IllustrationKind; className?: string; decorative?: boolean }) {
+export function CategoryIllustration({ kind, className = '', decorative = true, tile = true }: { kind: IllustrationKind; className?: string; decorative?: boolean; tile?: boolean }) {
   return <svg viewBox="0 0 96 96" className={className} role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined}
     aria-label={decorative ? undefined : `Illustration: ${ILLUSTRATION_LABELS[kind]}`} focusable="false">
-    <rect width="96" height="96" rx="18" fill={BG[kind]} />
+    {tile && <rect width="96" height="96" rx="18" fill={BG[kind]} />}
     {ART[kind]}
   </svg>;
 }
@@ -59,12 +62,13 @@ export const ILLUSTRATION_KINDS = Object.keys(ART) as IllustrationKind[];
 // selects the text-first fallback rather than a misleading picture.
 const NAME_RULES: Array<[RegExp, IllustrationKind]> = [
   // Non-food first, so "Lemon Washing Up Liquid" is cleaning, not fruit.
-  [/\b(?:washing up|detergent|cleaner|bleach|laundry|toilet tissue|toilet roll|kitchen roll|bin bags)\b/i, 'cleaning'],
+  [/\bwipes\b/i, 'wipes'], [/\b(?:toilet tissue|toilet roll|kitchen roll|tissues?)\b/i, 'toiletRoll'],
+  [/\b(?:washing up|detergent|cleaner|bleach|laundry|bin bags)\b/i, 'cleaning'],
   [/\b(?:toothpaste|shampoo|shower gel|deodorant|soap|toothbrush)\b/i, 'toiletries'], [/\b(?:nappies|baby|infant)\b/i, 'baby'],
   [/\b(?:milk|cream)\b/i, 'milk'], [/\b(?:bread|pan|loaf|bagels?|wraps?|pitta|rolls)\b/i, 'bread'], [/\beggs?\b/i, 'eggs'],
   [/\bbutter\b/i, 'butter'], [/\b(?:cheese|cheddar|mozzarella|brie)\b/i, 'cheese'], [/\brice\b/i, 'rice'],
   [/\b(?:pasta|penne|spaghetti|fusilli|noodles?)\b/i, 'pasta'], [/\b(?:cereal|weetabix|cornflakes|porridge|oats|granola|muesli)\b/i, 'cereal'],
-  [/\b(?:tinned|canned|beans|chopped tomatoes|soup)\b/i, 'canned'], [/\b(?:apples?|bananas?|oranges?|grapes|berries|pears?|lemons?)\b/i, 'fruit'],
+  [/\bsoups?\b/i, 'soup'], [/\b(?:tinned|canned|beans|chopped tomatoes)\b/i, 'canned'], [/\b(?:apples?|bananas?|oranges?|grapes|berries|pears?|lemons?)\b/i, 'fruit'],
   [/\b(?:carrots?|onions?|broccoli|potatoes?|peppers?|lettuce|cabbage|mushrooms?|spinach)\b/i, 'vegetables'],
   [/\b(?:chicken|beef|pork|lamb|mince|sausages?|bacon|rashers|ham)\b/i, 'meat'], [/\b(?:fish|salmon|cod|tuna|haddock|prawns?)\b/i, 'fish'],
   [/\b(?:dog|cat|pet)\b/i, 'pet'], [/\b(?:juice|water|cola|tea|coffee|squash|lemonade)\b/i, 'beverages'], [/\bfrozen\b/i, 'frozen'],

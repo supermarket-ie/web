@@ -440,8 +440,8 @@ body {
   --color-sm-success-bg: #ECFDF3;
   --color-sm-info-ink: #1D4ED8;
   --color-sm-info-bg: #EFF6FF;
-  --radius-sm-card: 16px;
-  --radius-sm-button: 12px;
+  --radius-sm-card: 12px;
+  --radius-sm-button: 10px;
   --shadow-sm-card: 0 1px 2px rgb(0 45 19 / 0.06), 0 4px 12px rgb(0 45 19 / 0.05);
   --shadow-sm-raised: 0 8px 28px rgb(0 45 19 / 0.12);
 }

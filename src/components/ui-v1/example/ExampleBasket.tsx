@@ -15,7 +15,7 @@ function Line({ line }: { line: ExampleLineView }) {
   const amount = line.lineCents !== null ? formatCents(line.lineCents)
     : line.status === 'needs_approval' && line.alternativeCents !== null ? `${formatCents(line.alternativeCents)}` : null;
   const status = STATUS[line.status];
-  return <li data-line-status={line.status} className="flex items-start gap-3 border-b border-sm-border py-3 last:border-0">
+  return <li data-line-status={line.status} className="flex items-start gap-3 border-b border-sm-border py-2.5 last:border-0">
     <ProductImage name={line.product ?? line.requested} category={line.category} size="thumb" />
     <div className="min-w-0 flex-1">
       <div className="flex items-start justify-between gap-3">
@@ -41,12 +41,12 @@ export function ExampleBasket({ view, visible = 5, makeYoursHref }: { view: Exam
   const unavailable = view.freshness === 'unavailable' || !view.retailer;
   const pending = view.lines.filter(l => l.status === 'needs_approval');
   const rest = view.lines.slice(visible);
-  return <section aria-labelledby="example-shop-title" className="rounded-[20px] border border-sm-border bg-white shadow-sm-raised">
+  return <section aria-labelledby="example-shop-title" className="rounded-2xl bg-white shadow-sm-card ring-1 ring-sm-border">
     <div className="border-b border-sm-border p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-sm-action">Example shop</p>
-          <h2 id="example-shop-title" className="mt-1 font-sm-display text-2xl font-extrabold tracking-[-0.02em] text-sm-forest">
+          <h2 id="example-shop-title" className="mt-0.5 font-sm-display text-[22px] font-extrabold tracking-[-0.02em] text-sm-forest">
             {unavailable ? 'The household essentials shop' : `Your ${view.retailerName} shop`}
           </h2>
           <p className="mt-1 text-sm text-sm-muted">2 adults · 1 child · {view.requestedCount} products</p>
@@ -56,7 +56,7 @@ export function ExampleBasket({ view, visible = 5, makeYoursHref }: { view: Exam
       {unavailable ? <p className="mt-4 rounded-xl bg-sm-warning-bg px-3 py-2 text-sm font-medium text-sm-warning-ink">Current prices could not be loaded just now, so no total is shown. Please try again shortly.</p>
         : <div className="mt-4 rounded-2xl bg-sm-mint px-4 py-3" data-testid="example-summary">
           <p className="text-sm font-semibold text-sm-forest">{view.confirmedCount} of {view.requestedCount} products priced</p>
-          <p className="mt-0.5 font-sm-display text-4xl font-extrabold tracking-[-0.03em] text-sm-forest tabular-nums" data-testid="example-subtotal">{view.subtotalCents !== null ? formatCents(view.subtotalCents) : '—'}</p>
+          <p className="mt-0.5 font-sm-display text-[34px] leading-tight font-extrabold tracking-[-0.03em] text-sm-forest tabular-nums" data-testid="example-subtotal">{view.subtotalCents !== null ? formatCents(view.subtotalCents) : '—'}</p>
           <p className="text-sm font-medium text-sm-forest">{view.complete ? 'Example shop total' : 'Confirmed subtotal'}</p>
           {view.checkedAt && <p className="mt-1 text-xs text-sm-forest/80">Prices checked <time dateTime={view.checkedAt}>{checkedDate(view.checkedAt)}</time>. Prices may vary by store.</p>}
         </div>}

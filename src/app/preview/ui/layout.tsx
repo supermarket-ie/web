@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export default function PreviewLayout({ children }: { children: React.ReactNode }) {
   if (!uiPreviewEnabled()) notFound();
   return (
-    <div className={`${inter.variable} min-h-dvh bg-sm-ivory font-sm-body text-sm-ink antialiased`}>
+    <div className={`${inter.variable} min-h-dvh bg-white font-sm-body text-sm-ink antialiased`}>
       <BasketProvider>
         <PreviewChrome>{children}</PreviewChrome>
       </BasketProvider>

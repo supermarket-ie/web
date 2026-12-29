@@ -23,9 +23,9 @@ function symbolBody({ basket, leaf, small = false }) {
 
 function horizontal({ basket, leaf, word, ie, title }) {
   // Symbol 134x112; wordmark scaled to the symbol height, baseline aligned near the basket base.
-  const scale = 1.0, gap = 12, baseline = 87;
+  const { scale, gap, baseline } = geo.wordmark;
   const width = Math.ceil(SW + gap + geo.wordmark.advance * scale + 4);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 112" role="img" aria-labelledby="t"><title id="t">${title}</title>` +
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${geo.horizontalHeight}" role="img" aria-labelledby="t"><title id="t">${title}</title>` +
     symbolBody({ basket, leaf }) +
     `<g transform="translate(${SW + gap} ${baseline}) scale(${scale})"><path d="${geo.wordmark.supermarket}" fill="${word}"/><path d="${geo.wordmark.ie}" fill="${ie}"/></g></svg>\n`;
 }

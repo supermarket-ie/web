@@ -35,7 +35,8 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
   const problems = validateBasketView(view);
   if (problems.length) throw new Error(`example view failed reconciliation: ${problems.join(', ')}`);
   return <>
-    <section className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 pb-10 pt-6 sm:px-8 md:pt-10 lg:grid-cols-[1fr_minmax(0,520px)] lg:gap-12 lg:px-12 lg:pb-16 xl:grid-cols-[1fr_minmax(0,560px)]">
+    <div className="bg-sm-ivory">
+    <section className="mx-auto grid max-w-[1440px] grid-cols-1 gap-8 px-4 pb-10 pt-6 sm:px-8 md:pt-8 lg:grid-cols-[1fr_minmax(0,520px)] lg:gap-12 lg:px-12 lg:pb-16 xl:grid-cols-[1fr_minmax(0,560px)]">
       <div className="min-w-0 lg:pt-6">
         <h1 className="font-sm-display text-[40px] font-extrabold leading-[1.02] tracking-[-0.035em] text-sm-forest sm:text-[56px] xl:text-[68px]">Get next week’s shop ready.</h1>
         <p className="mt-4 max-w-xl text-lg text-sm-muted sm:text-xl">Start with a list, a meal idea or last week’s receipt.</p>
@@ -64,18 +65,19 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
         </nav>
       </div>
     </section>
+    </div>
 
-    <section aria-labelledby="departments" className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12">
-      <div className="flex items-end justify-between gap-4"><h2 id="departments" className="font-sm-display text-2xl font-extrabold tracking-[-0.02em] text-sm-forest sm:text-3xl">Shop by department</h2>
+    <section aria-labelledby="departments" className="mx-auto mt-10 max-w-[1440px] px-4 sm:px-8 lg:px-12">
+      <div className="flex items-end justify-between gap-4"><h2 id="departments" className="font-sm-display text-2xl font-extrabold tracking-[-0.02em] text-sm-forest sm:text-[28px]">Shop by department</h2>
         <Link href={`${PREVIEW_BASE}/browse`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-sm-action hover:underline underline-offset-4">See all<ArrowRight aria-hidden="true" className="size-4" /></Link></div>
-      <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11">
-        {DEPARTMENTS.map(d => <li key={d.slug}><Link href={`${PREVIEW_BASE}/browse?department=${d.slug}`} className="flex h-full flex-col items-center gap-2 rounded-sm-card border border-sm-border bg-white p-3 text-center text-sm font-semibold text-sm-forest hover:border-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action">
-          <CategoryIllustration kind={d.illustration} className="size-14" />{d.name}</Link></li>)}
+      <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11">
+        {DEPARTMENTS.map(d => <li key={d.slug}><Link href={`${PREVIEW_BASE}/browse?department=${d.slug}`} className="flex h-full flex-col items-center gap-2 rounded-sm-card bg-white px-2 py-3 text-center text-[13px] font-semibold leading-tight text-sm-forest ring-1 ring-sm-border hover:ring-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action">
+          <span className="flex size-12 items-center justify-center rounded-full bg-sm-mint"><CategoryIllustration kind={d.illustration} tile={false} className="size-9" /></span>{d.name}</Link></li>)}
       </ul>
     </section>
 
-    <section aria-labelledby="ways" className="mx-auto mt-14 max-w-[1440px] px-4 sm:px-8 lg:px-12">
-      <h2 id="ways" className="font-sm-display text-2xl font-extrabold tracking-[-0.02em] text-sm-forest sm:text-3xl">Ways to get your shop ready</h2>
+    <section aria-labelledby="ways" className="mx-auto mt-12 max-w-[1440px] px-4 sm:px-8 lg:px-12">
+      <h2 id="ways" className="font-sm-display text-2xl font-extrabold tracking-[-0.02em] text-sm-forest sm:text-[28px]">Ways to get your shop ready</h2>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           [ClipboardList, 'Build a household shop', 'Type what you need. We find the products and check the prices.', `${PREVIEW_BASE}/basket`],
@@ -83,13 +85,13 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
           [Repeat, 'Repeat a previous shop', 'Reuse last week’s list with today’s prices and any changes flagged.', `${PREVIEW_BASE}/lists`],
           [Scale, 'Compare supermarket prices', 'See products verified as the same at more than one supermarket.', '/compare/supermarket-prices-ireland'],
         ].map(([Icon, title, text, href]) => { const I = Icon as typeof ClipboardList; return <li key={title as string}>
-          <Link href={href as string} className="flex h-full flex-col rounded-sm-card border border-sm-border bg-white p-5 hover:border-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action">
+          <Link href={href as string} className="flex h-full flex-col rounded-sm-card bg-white p-5 ring-1 ring-sm-border hover:ring-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action">
             <I aria-hidden="true" className="size-6 text-sm-forest" /><span className="mt-3 font-sm-display text-lg font-bold text-sm-forest">{title as string}</span>
             <span className="mt-1 text-sm text-sm-muted">{text as string}</span></Link></li>; })}
       </ul>
     </section>
 
-    <section className="mx-auto mt-14 grid max-w-[1440px] gap-4 px-4 sm:px-8 md:grid-cols-3 lg:px-12">
+    <section className="mx-auto mt-12 grid max-w-[1440px] gap-4 px-4 sm:px-8 md:grid-cols-3 lg:px-12">
       {[
         [BadgeCheck, 'How prices are checked', 'Each price comes from the retailer’s own listing and shows the date it was checked. Old prices are never shown as current.'],
         [Scale, 'How alternatives work', 'If the closest product differs from your request, such as organic or a different pack, we ask you first. Nothing is swapped silently.'],
@@ -98,8 +100,8 @@ export default async function PreviewHome({ searchParams }: { searchParams: Prom
         <I aria-hidden="true" className="size-6 text-sm-forest" /><h2 className="mt-3 font-sm-display text-lg font-bold text-sm-forest">{title as string}</h2><p className="mt-1 text-sm text-sm-forest/85">{text as string}</p></article>; })}
     </section>
 
-    <section aria-labelledby="faq" className="mx-auto mt-14 max-w-3xl px-4 sm:px-8">
-      <h2 id="faq" className="font-sm-display text-2xl font-extrabold tracking-[-0.02em] text-sm-forest sm:text-3xl">Questions</h2>
+    <section aria-labelledby="faq" className="mx-auto mt-12 max-w-3xl px-4 sm:px-8">
+      <h2 id="faq" className="font-sm-display text-2xl font-extrabold tracking-[-0.02em] text-sm-forest sm:text-[28px]">Questions</h2>
       <div className="mt-4 divide-y divide-sm-border rounded-sm-card border border-sm-border bg-white">
         {FAQ.map(([q, a]) => <details key={q} className="group px-5"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 font-semibold text-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action [&::-webkit-details-marker]:hidden">{q}<span aria-hidden="true" className="text-xl group-open:rotate-45 motion-reduce:transition-none">+</span></summary><p className="pb-4 text-sm-muted">{a}</p></details>)}
       </div>

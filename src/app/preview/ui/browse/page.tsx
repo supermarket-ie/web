@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { ProductCard } from '@/components/ui-v1/catalogue/ProductCard';
 import { RetailerSwitch } from '@/components/ui-v1/catalogue/RetailerSwitch';
+import { SortSwitch, SORTS } from '@/components/ui-v1/catalogue/SortSwitch';
 import { EmptyState } from '@/components/ui-v1/States';
 import { buttonClass } from '@/components/ui-v1/Button';
 import { DEPARTMENTS, departmentOf } from '@/lib/ui-v1/departments';
@@ -12,31 +13,31 @@ import { checkedDate } from '@/lib/ui-v1/money';
 
 export const metadata = { title: 'Browse products' };
 type Params = { q?: string; department?: string | string[]; retailer?: string; sort?: string; max?: string; images?: string; replace?: string };
-const SORTS = [['relevance', 'Relevance'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low'], ['name', 'Name A–Z']] as const;
 
-function Filters({ params, departments, idPrefix }: { params: Params; departments: string[]; idPrefix: string }) {
-  return <form method="get" action={`${PREVIEW_BASE}/browse`} className="space-y-6">
+function Filters({ params, departments, idPrefix, showSort = true }: { params: Params; departments: string[]; idPrefix: string; showSort?: boolean }) {
+  return <form method="get" action={`${PREVIEW_BASE}/browse`} className="space-y-5">
+    {!showSort && params.sort && <input type="hidden" name="sort" value={params.sort} />}
     {params.q && <input type="hidden" name="q" value={params.q} />}
     {params.retailer && <input type="hidden" name="retailer" value={params.retailer} />}
     {params.images && <input type="hidden" name="images" value={params.images} />}
     {params.replace && <input type="hidden" name="replace" value={params.replace} />}
     <fieldset>
-      <legend className="font-sm-display text-lg font-bold text-sm-forest">Department</legend>
-      <ul className="mt-2 divide-y divide-sm-border">{DEPARTMENTS.map(d => <li key={d.slug}>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
-          <input type="checkbox" name="department" value={d.slug} defaultChecked={departments.includes(d.slug)} className="size-5 rounded border-sm-border-strong accent-[#003D19]" />{d.name}</label></li>)}</ul>
+      <legend className="font-sm-display text-base font-bold text-sm-forest">Department</legend>
+      <ul className="mt-1">{DEPARTMENTS.map(d => <li key={d.slug}>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-1 text-[15px] hover:bg-sm-mint/50">
+          <input type="checkbox" name="department" value={d.slug} defaultChecked={departments.includes(d.slug)} className="size-[18px] rounded border-sm-border-strong accent-[#003D19]" />{d.name}</label></li>)}</ul>
     </fieldset>
     <div>
-      <label htmlFor={`${idPrefix}-max`} className="font-sm-display text-lg font-bold text-sm-forest">Maximum price</label>
+      <label htmlFor={`${idPrefix}-max`} className="font-sm-display text-base font-bold text-sm-forest">Maximum price</label>
       <div className="mt-2 flex items-center gap-2"><span aria-hidden="true">€</span>
         <input id={`${idPrefix}-max`} name="max" type="number" inputMode="decimal" min="0" step="0.5" defaultValue={params.max ?? ''} placeholder="Any"
           className="h-11 w-28 rounded-sm-button border border-sm-border-strong bg-white px-3 tabular-nums focus-visible:outline-3 focus-visible:outline-sm-action" /></div>
     </div>
-    <div>
-      <label htmlFor={`${idPrefix}-sort`} className="font-sm-display text-lg font-bold text-sm-forest">Sort</label>
+    {showSort && <div>
+      <label htmlFor={`${idPrefix}-sort`} className="font-sm-display text-base font-bold text-sm-forest">Sort</label>
       <select id={`${idPrefix}-sort`} name="sort" defaultValue={params.sort ?? 'relevance'} className="mt-2 h-11 w-full rounded-sm-button border border-sm-border-strong bg-white px-3 focus-visible:outline-3 focus-visible:outline-sm-action">
         {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-    </div>
+    </div>}
     <div className="flex gap-2"><button type="submit" className={buttonClass('primary', 'md', 'flex-1')}>Apply</button>
       <Link href={`${PREVIEW_BASE}/browse${params.q ? `?q=${encodeURIComponent(params.q)}` : ''}`} className={buttonClass('ghost', 'md')}>Clear</Link></div>
   </form>;
@@ -63,38 +64,40 @@ export default async function Browse({ searchParams }: { searchParams: Promise<P
   const heading = params.q ? `Results for “${params.q}”` : single ? single.name : 'Shop essentials';
   const newest = cards.map(c => c.observedAt).filter(Boolean).sort().at(-1);
 
-  return <div className="mx-auto max-w-[1440px] px-4 pt-5 sm:px-8 lg:px-12">
-    <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-1 text-sm text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center">
-      <li><Link href={PREVIEW_BASE} className="hover:underline">Home</Link></li><li aria-hidden="true"><ChevronRight className="size-4" /></li>
+  return <div className="bg-white">
+  <div className="mx-auto max-w-[1440px] px-4 pb-4 sm:px-8 lg:px-12">
+    <nav aria-label="Breadcrumb"><ol className="flex flex-wrap items-center gap-0.5 text-[13px] text-sm-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:items-center [&_a]:justify-center">
+      <li><Link href={PREVIEW_BASE} className="hover:underline">Home</Link></li><li aria-hidden="true"><ChevronRight className="size-3.5" /></li>
       <li><Link href={`${PREVIEW_BASE}/browse`} className="hover:underline" aria-current={!single && !params.q ? 'page' : undefined}>Browse</Link></li>
-      {(single || params.q) && <><li aria-hidden="true"><ChevronRight className="size-4" /></li><li aria-current="page" className="font-medium text-sm-ink">{single?.name ?? 'Search'}</li></>}
+      {(single || params.q) && <><li aria-hidden="true"><ChevronRight className="size-3.5" /></li><li aria-current="page" className="font-medium text-sm-ink">{single?.name ?? 'Search'}</li></>}
     </ol></nav>
-    <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-b border-sm-border pb-4">
-      <div>
-        <h1 className="font-sm-display text-[32px] font-extrabold leading-tight tracking-[-0.03em] text-sm-forest sm:text-[44px]">{heading}</h1>
-        <p className="mt-1 text-sm text-sm-muted">{cards.length} {cards.length === 1 ? 'product' : 'products'} · {mode === 'sample' ? 'Sample prices' : 'Prices'}{newest ? ` · checked up to ${checkedDate(newest)}` : ''} · Prices may vary by store.</p>
-        {corrected.length > 0 && <p className="mt-1 text-sm text-sm-info-ink">Including close matches for: {corrected.join(', ')}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h1 className="font-sm-display text-[26px] font-extrabold leading-tight tracking-[-0.025em] text-sm-forest sm:text-[32px]">{heading}</h1>
+        <p className="text-sm text-sm-muted">{cards.length} {cards.length === 1 ? 'product' : 'products'} · {mode === 'sample' ? 'Sample prices' : 'Prices'}{newest ? `, checked ${checkedDate(newest)}` : ''} · Prices may vary by store.</p>
       </div>
-      <div className="flex items-center gap-2"><RetailerSwitch value={retailer ?? 'any'} /></div>
+      <div className="flex items-center gap-2"><RetailerSwitch value={retailer ?? 'any'} /><span className="hidden lg:inline-flex"><SortSwitch value={params.sort ?? 'relevance'} /></span></div>
     </div>
-    {params.replace && <p role="status" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sm-info-bg px-4 py-3 text-sm text-sm-info-ink">Choose a replacement. The product you pick replaces the one in your basket.
-      <Link href={`${PREVIEW_BASE}/basket`} className="font-semibold underline">Cancel</Link></p>}
-    <details className="group mt-4 rounded-sm-card border border-sm-border bg-white lg:hidden">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-semibold text-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action [&::-webkit-details-marker]:hidden">
-        <SlidersHorizontal aria-hidden="true" className="size-5" />Filter and sort{departments.length ? ` (${departments.length})` : ''}</summary>
+    {corrected.length > 0 && <p className="mt-1 text-sm text-sm-info-ink">Including close matches for: {corrected.join(', ')}</p>}
+    {params.replace && <p role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sm-info-bg px-4 py-2.5 text-sm text-sm-info-ink">Choose a replacement. The product you pick replaces the one in your basket.
+      <Link href={`${PREVIEW_BASE}/basket`} className="inline-flex min-h-11 items-center font-semibold underline">Cancel</Link></p>}
+    <details className="group mt-3 rounded-lg bg-white ring-1 ring-sm-border lg:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[15px] font-semibold text-sm-forest focus-visible:outline-3 focus-visible:outline-sm-action [&::-webkit-details-marker]:hidden">
+        <SlidersHorizontal aria-hidden="true" className="size-4" />Filter and sort{departments.length ? ` (${departments.length})` : ''}</summary>
       <div className="border-t border-sm-border p-4"><Filters params={params} departments={departments} idPrefix="m" /></div>
     </details>
-    <div className="mt-5 grid gap-8 lg:grid-cols-[260px_1fr]">
-      <aside aria-label="Filters" className="hidden lg:block"><div className="sticky top-36 rounded-sm-card border border-sm-border bg-white p-5"><Filters params={params} departments={departments} idPrefix="d" /></div></aside>
-      <section aria-label="Products">
+    <div className="mt-4 grid gap-6 lg:grid-cols-[208px_1fr] xl:gap-8">
+      <aside aria-label="Filters" className="hidden lg:block"><div className="sticky top-28 rounded-xl bg-sm-ivory/70 p-4"><Filters params={params} departments={departments} idPrefix="d" showSort={false} /></div></aside>
+      <section aria-label="Products" className="min-w-0">
         {cards.length === 0
           ? <EmptyState title={params.q ? `No products found for “${params.q}”` : 'No products match these filters'}
               action={<><Link href={`${PREVIEW_BASE}/browse`} className={buttonClass('secondary', 'md')}>Browse all products</Link>
                 {departments.length > 0 && <Link href={`${PREVIEW_BASE}/browse${params.q ? `?q=${encodeURIComponent(params.q)}` : ''}`} className={buttonClass('ghost', 'md')}>Clear filters</Link>}</>}>
               Try a shorter search, a brand name or a general product such as “milk” or “rice”.</EmptyState>
-          : <ul className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-              {cards.map((c, i) => <li key={`${c.id}-${c.retailer}`}><ProductCard product={c} priority={i < 4} replaceKey={params.replace ?? null} /></li>)}</ul>}
+          : <ul className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-[repeat(auto-fill,minmax(188px,1fr))] xl:gap-4">
+              {cards.map((c, i) => <li key={`${c.id}-${c.retailer}`}><ProductCard product={c} priority={i < 5} replaceKey={params.replace ?? null} /></li>)}</ul>}
       </section>
     </div>
+  </div>
   </div>;
 }

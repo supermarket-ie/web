@@ -9,6 +9,7 @@ import type { ProductImageSource } from '@/components/ui-v1/imagery/ProductImage
 import { SAMPLE_OFFERS, SAMPLE_RECORDS } from './fixtures/sample-catalogue';
 import { packText } from './pack-text';
 import { PREVIEW_BASE } from './preview-gate';
+import { PRODUCT_ASSETS } from './image-assets';
 
 /**
  * Catalogue data for the preview. `sample` (default) runs the EXISTING buildProductCatalogue over the committed
@@ -38,6 +39,8 @@ export const parseImageMode = (v: string | string[] | undefined): ImageMode =>
 
 function hash(s: string) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 export function previewImageFor(product: { id: string; name: string }, mode: ImageMode): ProductImageSource {
+  // Supplied first-party assets always win over preview modes.
+  if (PRODUCT_ASSETS[product.id]) return PRODUCT_ASSETS[product.id];
   if (mode === 'none') return null;
   if (mode === 'half' && hash(product.id) % 2 === 1) return null;
   const src = mode === 'fail' ? `${PREVIEW_BASE}/fixture-image/missing-${product.id}`
@@ -68,7 +71,7 @@ export function cardView(product: CatalogueProduct, opts: { retailer: WeeklyStor
     retailer: store, retailerName: WEEKLY_STORE_NAMES[store], storeProductId: offer?.storeProductId ?? null,
     priceCents: offer ? Math.round(offer.price * 100) : null, wasCents: offer?.wasPrice ? Math.round(offer.wasPrice * 100) : null,
     promotion: null, unitPrice: offer?.unitPrice ?? null, observedAt: offer?.observedAt ?? null, stale: stale(offer?.observedAt ?? null, opts.now),
-    status: offer ? statusOf(product, store) : null,
+    status: offer ? statusOf(product, store) : null, offerName: offer?.name ?? null,
   };
 }
 
