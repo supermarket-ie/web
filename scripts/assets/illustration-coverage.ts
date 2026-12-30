@@ -90,6 +90,23 @@ const CANDIDATES: Array<[string, string[], string[]?]> = [
   ['Beer, wine and cider', ['beer', 'lager', 'stout', 'wine', 'cider', 'ale']],
   ['Feminine care and razors', ['sanitary', 'tampons', 'pads', 'liners', 'razor', 'razors', 'shaving']],
 ];
+// Everyday staples: an editorial list (not derived from purchase data). It combines the homepage example basket
+// (milk, carrots, rice, washing-up liquid, toothpaste, toilet tissue, butter, cheddar, Weetabix, onions, broccoli,
+// chopped tomatoes) with common weekly-shop basics. Each maps to an illustration id (already covered) or a
+// candidate category above.
+const STAPLES: Array<[string, { illustration?: string; candidate?: string }]> = [
+  ['Milk', { illustration: 'milk' }], ['Sliced white bread', { illustration: 'sliced-bread' }], ['Butter', { illustration: 'butter' }],
+  ['Cheddar', { illustration: 'cheddar-cheese' }], ['Rice', { illustration: 'rice' }], ['Carrots', { illustration: 'carrots' }],
+  ['Toilet tissue', { illustration: 'toilet-tissue' }], ['Washing-up liquid', { illustration: 'washing-up-liquid' }], ['Toothpaste', { illustration: 'toothpaste' }],
+  ['Eggs', { candidate: 'Eggs' }], ['Bananas', { candidate: 'Bananas' }], ['Apples', { candidate: 'Apples' }], ['Potatoes', { candidate: 'Potatoes' }],
+  ['Onions', { candidate: 'Onions' }], ['Fresh tomatoes', { candidate: 'Fresh tomatoes' }], ['Broccoli, cabbage and greens', { candidate: 'Broccoli, cabbage and greens' }],
+  ['Chicken (raw)', { candidate: 'Chicken (raw)' }], ['Beef mince', { candidate: 'Beef mince' }], ['Rashers and bacon', { candidate: 'Rashers and bacon' }],
+  ['Sausages', { candidate: 'Sausages' }], ['Sliced ham', { candidate: 'Sliced ham' }], ['Tea', { candidate: 'Tea' }], ['Coffee', { candidate: 'Coffee' }],
+  ['Breakfast cereal', { candidate: 'Breakfast cereal' }], ['Porridge oats', { candidate: 'Porridge oats' }], ['Dry pasta', { candidate: 'Dry pasta' }],
+  ['Tinned tomatoes', { candidate: 'Tinned tomatoes' }], ['Baked beans', { candidate: 'Baked beans' }], ['Yogurt', { candidate: 'Yogurt' }],
+  ['Fruit juice', { candidate: 'Fruit juice' }], ['Brown and seeded bread', { candidate: 'Brown and seeded bread' }], ['Spreads and margarine', { candidate: 'Spreads and margarine' }],
+  ['Kitchen roll', { candidate: 'Kitchen roll' }], ['Laundry detergent', { candidate: 'Laundry detergent' }], ['Bin bags and foil', { candidate: 'Bin bags and foil' }],
+];
 const args = process.argv.slice(2);
 const opt = (k: string) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
 async function load(): Promise<{ rows: Row[]; source: string }> {
@@ -130,8 +147,9 @@ for (const r of rows) {
 }
 const fallback = rows.length - verified - covered;
 const pct = (n: number) => `${((100 * n) / Math.max(1, rows.length)).toFixed(1)}%`;
+const top = Number(opt('--top') ?? 30);
 const ranked = Object.entries(gaps).filter(([k]) => k !== 'Other / unclassified')
-  .sort((a, b) => (freq ? (freq[b[0]] ?? 0) - (freq[a[0]] ?? 0) : 0) || b[1].count - a[1].count).slice(0, 30);
+  .sort((a, b) => (freq ? (freq[b[0]] ?? 0) - (freq[a[0]] ?? 0) : 0) || b[1].count - a[1].count).slice(0, top);
 let cumulative = covered;
 const md = [
   `# Illustration coverage report`, '', `Source: ${source}. Read-only.`, '',
@@ -144,12 +162,20 @@ const md = [
   `Retailer image URLs present on ${unverifiedUrl} products are unverified and are not displayed or counted as photography.`, '',
   '## Coverage by illustration', '', '| Illustration | Products |', '|---|---:|',
   ...Object.entries(perIllustration).sort((a, b) => b[1] - a[1]).map(([k, v]) => `| ${k} | ${v} |`), '',
-  `## Next 30 illustration categories`, '',
+  `## Next ${top} illustration categories`, '',
   freq ? 'Ranked by the supplied shopping-frequency weights, then by uncovered products.'
     : 'Ranked by uncovered catalogue products. No reliable shopping-frequency data was available (list, basket and order data are not accessible to this report), so frequency could not be used.',
-  '', '| # | Category | Uncovered products | Cumulative coverage | Examples |', '|---:|---|---:|---:|---|',
-  ...ranked.map(([k, g], i) => { cumulative += g.count; return `| ${i + 1} | ${k} | ${g.count} | ${pct(cumulative)} | ${g.examples.join('; ')} |`; }), '',
+  '', '| # | Category | Uncovered products | Incremental coverage | Cumulative coverage | Examples |', '|---:|---|---:|---:|---:|---|',
+  ...ranked.map(([k, g], i) => { cumulative += g.count; return `| ${i + 1} | ${k} | ${g.count} | +${pct(g.count)} | ${pct(cumulative)} | ${g.examples.join('; ')} |`; }), '',
   `Unclassified uncovered products: ${gaps['Other / unclassified']?.count ?? 0}.`, '',
+  `Starting point: ${pct(covered)} covered by the 12 existing illustrations; the cumulative column adds each category in rank order.`, '',
+  '## Everyday staples', '', 'Editorial list (homepage example basket plus common weekly-shop basics), shown separately from the ranking above. Not derived from purchase data.', '',
+  '| Staple | Status | Products | Rank in list above |', '|---|---|---:|---:|',
+  ...STAPLES.map(([label, ref]) => {
+    if (ref.illustration) return `| ${label} | Covered (${ref.illustration}) | ${perIllustration[ref.illustration] ?? 0} | - |`;
+    const g = gaps[ref.candidate!]; const rank = ranked.findIndex(([k]) => k === ref.candidate);
+    return `| ${label} | Needs illustration | ${g?.count ?? 0} | ${rank >= 0 ? rank + 1 : 'not in top ' + top} |`;
+  }), '',
 ];
 const out = opt('--out');
 if (out) writeFileSync(out, md.join('\n')); else console.log(md.join('\n'));
