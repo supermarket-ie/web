@@ -34,7 +34,7 @@ const digits = (s: string | null | undefined) => (s ?? '').replace(/\D/g, '').re
 const tally = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1; };
 const hosts: Record<string, number> = {}, assoc: Record<string, number> = {}, fresh: Record<string, number> = {}, cats: Record<string, number> = {};
 const examples: Record<string, string[]> = {};
-const note = (k: string, s: string) => { (examples[k] ??= []).length < 4 && examples[k].push(s); };
+const note = (k: string, s: string) => { const list = (examples[k] ??= []); if (list.length < 4) list.push(s); };
 let withUrl = 0;
 for (const p of products) {
   if (!p.image_url) continue; withUrl++;
