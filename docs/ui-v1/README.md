@@ -37,6 +37,11 @@ The official logo set (owner handoff, 29 Dec 2026) lives unchanged in `public/br
 alone where space is tight; keep the aspect ratio and a quarter of the basket height clear on each side. Inter
 (SIL OFL 1.1) is self-hosted by next/font for preview routes only.
 
+## Visual asset families
+`src/lib/visual-assets/index.ts` holds the slots: department banners (full-colour, 3:2), outline icons (green outline
+SVGs for compact rows, keyed by manifest illustration id) and, via the illustration manifest and `PRODUCT_ASSETS`,
+catalogue illustrations and verified photography. Empty slots fall back without layout change.
+
 ## Product illustrations
 12 approved representative illustrations, selected by `src/lib/illustrations/match.ts` from
 `src/lib/illustrations/manifest.json` and shown by the shared `ProductImage` with an "Illustration" label. Order:

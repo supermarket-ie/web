@@ -33,6 +33,18 @@ export function Dashboard({ previous, index, now, demoName }: { previous: { save
   const router = useRouter();
   const last = lists[0] ? { savedAt: lists[0].savedAt, items: lists[0].items, name: lists[0].name } : { ...previous, name: 'Last week’s shop (sample)' };
   const repeat = useMemo(() => repeatList(last.items, index, now), [last.items, index, now]);
+  const wow = useMemo(() => {
+    const counts = { up: 0, down: 0, pack: 0, missing: 0, revalidate: 0 } as Record<'up' | 'down' | 'pack' | 'missing' | 'revalidate', number>;
+    for (const c of repeat.changes) {
+      if (c.kind === 'price') counts[c.toCents > c.fromCents ? 'up' : 'down']++;
+      else if (c.kind === 'pack') counts.pack++; else if (c.kind === 'revalidate') counts.revalidate++; else counts.missing++;
+    }
+    // Same products priced then and today (display only; repricing itself is repeatList's).
+    let then = 0, today = 0, compared = 0;
+    last.items.forEach(old => { const now = repeat.items.find(i => i.productId === old.productId && i.retailer === old.retailer);
+      if (old.priceCents !== null && now?.priceCents !== null && now?.priceCents !== undefined) { then += old.priceCents * old.quantity; today += now.priceCents * now.quantity; compared++; } });
+    return { counts, compared, delta: compared ? today - then : null };
+  }, [repeat, last.items]);
   const t = basket.totals.primary;
   const supermarket = household?.supermarket ?? 'supervalu';
   const budget = basket.budgetCents ?? household?.budgetCents ?? 4500;
@@ -46,8 +58,8 @@ export function Dashboard({ previous, index, now, demoName }: { previous: { save
       <section aria-labelledby="this-week" className="rounded-sm-card border border-sm-border bg-white p-5 lg:col-span-2">
         <div className="flex items-start justify-between gap-3"><h2 id="this-week" className="font-sm-display text-2xl font-extrabold text-sm-forest">This week’s shop</h2>
           {t && <span className="text-sm font-semibold text-sm-forest">{t.retailerName}</span>}</div>
-        {!t ? <div className="mt-3"><p className="text-sm-muted">Nothing in this week’s basket yet.</p>
-            <div className="mt-3 flex flex-wrap gap-2"><Button onClick={() => { proposeBasket(repeat.items, 'Last shop'); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat last shop</Button><ButtonLink tone="secondary" href={PREVIEW_BASE}>Start a new list</ButtonLink></div></div>
+        {!t ? <div className="mt-3"><p className="text-sm-muted">Nothing in this week’s basket yet. Repeat your last shop with today’s prices, or start a new list.</p>
+            <div className="mt-3 flex flex-wrap gap-2"><ButtonLink tone="secondary" href={PREVIEW_BASE}>Start a new list</ButtonLink></div></div>
           : <div className="mt-3 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
             <div><p className="text-sm text-sm-forest">{t.confirmed} of {t.requested} products priced</p>
               <p className="font-sm-display text-5xl font-extrabold tracking-[-0.03em] text-sm-forest tabular-nums">{t.subtotalCents !== null ? formatCents(t.subtotalCents) : '—'}</p>
@@ -59,31 +71,36 @@ export function Dashboard({ previous, index, now, demoName }: { previous: { save
         <div className="mt-5"><BudgetProgress spentCents={t?.subtotalCents ?? 0} budgetCents={budget} /></div>
       </section>
 
-      <section aria-labelledby="prefs" className="rounded-sm-card bg-sm-mint p-5">
+      <section aria-labelledby="repeat" className="flex flex-col rounded-sm-card bg-sm-mint p-5" data-testid="repeat-card">
+        <h2 id="repeat" className="flex items-center gap-2 font-sm-display text-xl font-extrabold text-sm-forest"><Repeat aria-hidden="true" className="size-5" />Repeat last shop</h2>
+        <p className="mt-1 text-sm text-sm-forest/85">{last.name} · {last.items.length} products · saved {checkedDate(last.savedAt)}</p>
+        <p className="mt-3 text-sm font-semibold text-sm-forest">{repeat.changes.length === 0 ? 'No changes since then.' : `${repeat.changes.length} ${repeat.changes.length === 1 ? 'change' : 'changes'} to check, shown below.`}</p>
+        <Button size="lg" className="mt-4 w-full" onClick={() => { proposeBasket(repeat.items, 'Last shop'); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat with today’s prices</Button>
+        <Link href={`${PREVIEW_BASE}/lists`} className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-sm-action hover:underline"><ClipboardList aria-hidden="true" className="size-4" />All saved lists</Link>
+      </section>
+      <section aria-labelledby="changes" className="rounded-sm-card border border-sm-border bg-white p-5 lg:col-span-3" data-testid="week-on-week">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 id="changes" className="font-sm-display text-2xl font-extrabold text-sm-forest">Since your last shop</h2>
+            <p className="text-sm text-sm-muted">{last.name}, saved {checkedDate(last.savedAt)}, repriced with today’s checked prices.</p></div>
+          {wow.delta !== null && <p className="text-right" data-testid="wow-delta"><span className={`block font-sm-display text-2xl font-extrabold tabular-nums ${wow.delta > 0 ? 'text-sm-error-ink' : wow.delta < 0 ? 'text-sm-success-ink' : 'text-sm-forest'}`}>{wow.delta > 0 ? '+' : wow.delta < 0 ? '−' : ''}{formatCents(Math.abs(wow.delta))}</span>
+            <span className="text-xs text-sm-muted">same {wow.compared} products, today vs then</span></p>}
+        </div>
+        <ul className="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Summary of changes">
+          {([['up', 'Prices up', 'bg-sm-error-bg text-sm-error-ink'], ['down', 'Prices down', 'bg-sm-success-bg text-sm-success-ink'], ['pack', 'Pack changed', 'bg-sm-warning-bg text-sm-warning-ink'], ['missing', 'No current price', 'bg-sm-ivory text-sm-forest'], ['revalidate', 'Confirm again', 'bg-sm-ivory text-sm-forest']] as const)
+            .filter(([k]) => wow.counts[k] > 0).map(([k, label, cls]) => <li key={k} className={`rounded-full px-3 py-1.5 font-semibold ${cls}`}>{wow.counts[k]} {label.toLowerCase()}</li>)}
+          {repeat.changes.length === 0 && <li className="text-sm-muted">Nothing has changed.</li>}
+        </ul>
+        {repeat.changes.length > 0 && <div className="mt-3"><ChangeList changes={repeat.changes} /></div>}
+      </section>
+      <section aria-labelledby="prefs" className="rounded-sm-card border border-sm-border bg-white p-5 lg:col-span-3">
         <h2 id="prefs" className="flex items-center gap-2 font-sm-display text-lg font-bold text-sm-forest"><Settings2 aria-hidden="true" className="size-5" />Household preferences</h2>
         {household ? <dl className="mt-2 space-y-1 text-sm text-sm-forest">
           <div><dt className="inline font-semibold">Supermarket: </dt><dd className="inline">{WEEKLY_STORE_NAMES[household.supermarket as WeeklyStore] ?? household.supermarket}</dd></div>
           {household.budgetCents && <div><dt className="inline font-semibold">Budget: </dt><dd className="inline">{formatCents(household.budgetCents)} a week</dd></div>}
           {household.food.length > 0 && <div><dt className="inline font-semibold">Food: </dt><dd className="inline">{household.food.join(', ')}</dd></div>}
           {household.dietary.length + household.allergens.length > 0 && <div><dt className="inline font-semibold">Dietary and allergens: </dt><dd className="inline">{[...household.dietary, ...household.allergens].join(', ')}</dd></div>}
-        </dl> : <p className="mt-2 text-sm text-sm-forest/85">Not set up. Optional, and it only takes a minute.</p>}
+        </dl> : <p className="mt-2 text-sm text-sm-muted">Not set up. Optional, and it only takes a minute.</p>}
         <ButtonLink tone="secondary" size="sm" href={`${PREVIEW_BASE}/household`} className="mt-3">{household ? 'Edit preferences' : 'Set up household'}</ButtonLink>
-      </section>
-
-      <section aria-labelledby="last" className="rounded-sm-card border border-sm-border bg-white p-5 lg:col-span-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h2 id="last" className="font-sm-display text-xl font-bold text-sm-forest">{last.name}</h2>
-            <p className="text-sm text-sm-muted">{last.items.length} products · saved {checkedDate(last.savedAt)} · repriced with today’s prices</p></div>
-          <Button onClick={() => { proposeBasket(repeat.items, 'Last shop'); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat this shop</Button>
-        </div>
-        <h3 className="mt-4 text-sm font-semibold text-sm-forest">Changes since then ({repeat.changes.length})</h3>
-        <div className="mt-1"><ChangeList changes={repeat.changes} /></div>
-      </section>
-
-      <section aria-labelledby="skip" className="rounded-sm-card border border-sm-border bg-white p-5">
-        <h2 id="skip" className="font-sm-display text-lg font-bold text-sm-forest">Products to consider skipping</h2>
-        <p className="mt-2 text-sm text-sm-muted">We’ll suggest these once there are a few weeks of your own shops to learn from. We don’t guess.</p>
-        <Link href={`${PREVIEW_BASE}/lists`} className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-sm-action hover:underline"><ClipboardList aria-hidden="true" className="size-4" />All saved lists</Link>
       </section>
     </div>
   </div>;

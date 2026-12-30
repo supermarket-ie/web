@@ -67,10 +67,7 @@ export default async function ProductDetail({ params, searchParams }: { params: 
           <p className="mt-2 flex gap-2 text-xs text-sm-muted"><Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />“Verified same product” means the offers were independently checked as identical. Own-brand products from different supermarkets are never listed as the same product.</p>
         </section>
 
-        <section aria-labelledby="history" className="mt-6">
-          <h2 id="history" className="font-sm-display text-xl font-bold text-sm-forest">Price history</h2>
-          <p className="mt-2 text-sm text-sm-muted">Not enough reliable price history to show a chart yet.</p>
-        </section>
+        {/* Price history is omitted until there is enough reliable history to chart (no empty panel). */}
         <section aria-labelledby="info" className="mt-6">
           <h2 id="info" className="font-sm-display text-xl font-bold text-sm-forest">Ingredients, nutrition and allergens</h2>
           <p className="mt-2 text-sm text-sm-muted">We don’t have verified product information for this item. Always check the packaging or the retailer’s product page, especially for allergens.</p>

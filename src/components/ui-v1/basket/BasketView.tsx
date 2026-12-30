@@ -153,7 +153,7 @@ export function BasketView({ seed, seedLabel, now }: { seed: BasketItem[] | null
         </section>}
       </div>
 
-      <aside aria-label="Basket summary" className="lg:sticky lg:top-36">
+      <aside id="basket-summary" aria-label="Basket summary" className="scroll-mt-32 lg:sticky lg:top-36">
         {basket.totals.byRetailer.map((t, i) => <div key={t.retailer} className={`rounded-sm-card border border-sm-border bg-white p-5 ${i > 0 ? 'mt-4' : ''}`} data-testid={`summary-${t.retailer}`}>
           <p className="font-sm-display text-lg font-bold text-sm-forest">{t.retailerName}</p>
           <p className="text-xs text-sm-muted">{t.oldestCheck ? `Prices checked ${checkedDate(t.oldestCheck)}. ` : ''}Prices may vary by store.</p>
@@ -177,6 +177,15 @@ export function BasketView({ seed, seedLabel, now }: { seed: BasketItem[] | null
           <p className="text-center text-xs text-sm-muted">Your list is not sent to the retailer. Availability, final prices, checkout and delivery are handled by the retailer.</p>
         </div>
       </aside>
+      {/* Mobile: the basket's own subtotal stays in view above the bottom navigation while scrolling. */}
+      {primary && <div className="fixed inset-x-0 bottom-14 z-30 border-t border-sm-border bg-white/95 px-4 py-2 backdrop-blur lg:hidden" data-testid="mobile-total">
+        <a href="#basket-summary" className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-sm text-sm-forest"><span className="block font-semibold">{primary.retailerName} · {primary.complete ? 'shop total' : 'confirmed subtotal'}</span>
+            <span className="text-xs text-sm-muted">{primary.confirmed} of {primary.requested} priced{primary.approvals ? ` · ${primary.approvals} to review` : ''}</span></span>
+          <span className="font-sm-display text-2xl font-extrabold tabular-nums text-sm-forest">{primary.subtotalCents !== null ? formatCents(primary.subtotalCents) : '—'}</span>
+        </a>
+      </div>}
+      <div aria-hidden="true" className="h-16 lg:hidden" />
     </div>}
   </div>;
 }

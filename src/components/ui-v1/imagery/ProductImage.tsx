@@ -3,8 +3,11 @@ import { Package } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryIllustration, ILLUSTRATION_LABELS, illustrationFor } from './CategoryIllustration';
 import { illustrationForProduct } from '@/lib/illustrations/match';
+import { OUTLINE_ICONS } from '@/lib/visual-assets';
 /**
- * The one product image component, used on every surface. Selection order:
+ * The one product image component, used on every surface. In compact rows (size 'thumb': basket, lists,
+ * shopping mode, receipt, dashboard) a supplied bespoke outline icon (asset family 3, OUTLINE_ICONS) is used
+ * first. Otherwise, and on catalogue cards and product pages, the selection order is:
  *  1. verified        an authorised photograph tied to this SKU / GTIN / pack.
  *  2. illustration    approved representative artwork from the illustration manifest, labelled "Illustration".
  *  3. representative  a representative photograph (preview fixtures only), labelled "Representative image".
@@ -53,14 +56,21 @@ export function ProductImage({ name, category, image, size = 'card', priority = 
   { name: string; category?: string | null; image?: ProductImageSource; size?: Size; priority?: boolean }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
+  const [outlineFailed, setOutlineFailed] = useState(false);
   const frame = `relative flex items-center justify-center overflow-hidden bg-white ${FRAME[size]}`;
+  const art = artFailed ? null : illustrationForProduct(name, category);
+  const outline = size === 'thumb' && !outlineFailed && art ? OUTLINE_ICONS[art.id] : undefined;
+  if (outline) {
+    return <div className={frame} data-image-level="outline" data-illustration={art!.id}>
+      <Img src={outline.src} alt={`${art!.alt} (representative illustration for ${name})`} size={size} priority={priority} onFail={() => setOutlineFailed(true)} />
+    </div>;
+  }
   const verified = image?.kind === 'verified' && !photoFailed ? image : null;
   if (verified) {
     return <div className={frame} data-image-level="verified">
       <Img src={verified.src} alt={verified.alt ?? name} size={size} priority={priority} onFail={() => setPhotoFailed(true)} />
     </div>;
   }
-  const art = artFailed ? null : illustrationForProduct(name, category);
   if (art) {
     return <div className={frame} data-image-level="illustration" data-illustration={art.id}>
       <Img src={art.src} srcSet={art.srcSet} alt={`${art.alt} (representative illustration for ${name})`} size={size} priority={priority} onFail={() => setArtFailed(true)} />
