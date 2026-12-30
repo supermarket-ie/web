@@ -46,12 +46,12 @@ export default async function Showcase() {
     <p className="mt-2 text-sm-muted">Local only. Every component in its states. Add a product to see the selected state (quantity controls).</p>
     <Section title="Logo">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-sm-card bg-white p-6"><BrandLogo height={56} /></div>
-        <div className="rounded-sm-card bg-sm-forest p-6"><BrandLogo variant="reversed" height={56} /></div>
-        <div className="rounded-sm-card bg-white p-6"><BrandLogo variant="mono" height={56} /></div>
-        <div className="flex items-end gap-6 rounded-sm-card bg-white p-6">{[16, 24, 32, 48, 64].map(s => <div key={s} className="text-center text-xs text-sm-muted"><BrandLogo symbol height={s} /><br />{s}px</div>)}</div>
+        <div className="rounded-sm-card bg-white p-6"><BrandLogo height={56} className="h-auto max-w-full" /></div>
+        <div className="rounded-sm-card bg-sm-forest p-6"><BrandLogo variant="reversed" height={56} className="h-auto max-w-full" /></div>
+        <div className="rounded-sm-card bg-white p-6"><BrandLogo variant="mono" height={56} className="h-auto max-w-full" /></div>
+        <div className="flex flex-wrap items-end gap-6 rounded-sm-card bg-white p-6">{[16, 24, 32, 48, 64].map(s => <div key={s} className="text-center text-xs text-sm-muted"><BrandLogo symbol height={s} /><br />{s}px</div>)}</div>
       </div>
-      <p className="mt-3 text-sm text-sm-muted">Static files: /brand/logo-horizontal.svg, logo-reversed.svg, logo-mono.svg, symbol*.svg, favicon.svg, app-icon*.svg, apple-touch-icon.svg.</p>
+      <p className="mt-3 text-sm text-sm-muted">Official files (owner handoff, imported unchanged): /brand/smie-primary.svg, smie-reversed.svg, smie-mono.svg, smie-basket.svg, smie-app-dark.svg, smie-app-mint.svg.</p>
     </Section>
     <Section title="Colour tokens">
       <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">{SWATCHES.map(([n, v, t]) => <li key={t} className="rounded-xl border border-sm-border bg-white p-3 text-sm">
