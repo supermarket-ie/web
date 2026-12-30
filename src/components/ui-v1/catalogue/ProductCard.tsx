@@ -48,7 +48,10 @@ export function ProductCard({ product, priority = false, replaceKey }: { product
       {product.status && <MatchStatus kind={product.status} />}
       {product.promotion && <span className="text-xs font-semibold text-sm-warning-ink">{product.promotion}</span>}
     </div>}
-    <div className="mt-auto pt-2.5">
+    <div className="mt-auto pt-2">
+      {/* Fixed-height slot so prices and Add buttons line up across a row whether or not a card shows it. */}
+      <p className="mb-1 flex h-4 items-center gap-1 whitespace-nowrap text-[11px] font-semibold leading-4 text-sm-warning-ink">
+        {product.stale && product.observedAt && <><TriangleAlert aria-hidden="true" className="size-3" />Price from {checkedDate(product.observedAt)}<span className="sr-only">, may be out of date</span></>}</p>
       <div className="flex items-end justify-between gap-2">
         <div className="min-w-0">
           {product.priceCents !== null
@@ -67,7 +70,6 @@ export function ProductCard({ product, priority = false, replaceKey }: { product
         </div>
       </div>
       {!replaceKey && qty > 0 && <div className="relative z-10 mt-2"><QuantityStepper size="sm" value={qty} label={product.name} onChange={n => basket.setQuantity(item, n)} onRemove={() => basket.setQuantity(item, 0)} /></div>}
-      {product.stale && product.observedAt && <p className="mt-1.5 flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-sm-warning-ink"><TriangleAlert aria-hidden="true" className="size-3" />Price from {checkedDate(product.observedAt)}<span className="sr-only">, may be out of date</span></p>}
     </div>
   </article>;
 }

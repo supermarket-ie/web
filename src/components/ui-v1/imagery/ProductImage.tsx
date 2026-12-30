@@ -1,66 +1,85 @@
 'use client';
 import { Package } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CategoryIllustration, ILLUSTRATION_LABELS, illustrationFor } from './CategoryIllustration';
-import { ILLUSTRATION_ASSETS } from '@/lib/ui-v1/image-assets';
-
+import { illustrationForProduct } from '@/lib/illustrations/match';
 /**
- * Image hierarchy:
- *  1. verified       an authorised image tied to this SKU / GTIN / pack.
- *  2. representative an approved picture of the product type, labelled as representative.
- *  3. illustration   a category asset from the visual asset library (any of SVG / WebP / PNG / AVIF), or the
- *                    built-in line illustration when none is supplied.
- *  4. text-first     neutral symbol, when no category applies.
- * Every level sits in the same fixed frame (no layout shift) on a quiet neutral tile, contained, never cropped.
- * A failing file drops to the next level; there is never a broken-image icon.
+ * The one product image component, used on every surface. Selection order:
+ *  1. verified        an authorised photograph tied to this SKU / GTIN / pack.
+ *  2. illustration    approved representative artwork from the illustration manifest, labelled "Illustration".
+ *  3. representative  a representative photograph (preview fixtures only), labelled "Representative image".
+ *  4. fallback        a neutral category symbol, or a plain package symbol when no category applies.
+ * The choice is presentation only and never affects identity, comparison, pack size or substitution.
+ * Every level sits in the same fixed white frame (reserved size, no layout shift), contained, never cropped,
+ * transparency preserved. A failing file drops to the next level; there is never a broken-image icon.
  */
 export type ProductImageSource = { src: string; kind: 'verified' | 'representative'; alt?: string } | null;
 type Size = 'thumb' | 'card' | 'detail';
-
 const FRAME: Record<Size, string> = {
-  thumb: 'size-12 rounded-lg',
+  thumb: 'size-12 rounded-lg ring-1 ring-inset ring-sm-border/70',
   card: 'aspect-[4/3] w-full rounded-lg',
-  detail: 'aspect-square w-full rounded-xl',
+  detail: 'aspect-square w-full rounded-xl ring-1 ring-inset ring-sm-border/70',
 };
-const PX: Record<Size, number> = { thumb: 48, card: 220, detail: 520 };
-const ICON: Record<Size, string> = { thumb: 'size-9', card: 'h-[54%] w-auto', detail: 'h-[46%] w-auto' };
+const PX: Record<Size, number> = { thumb: 48, card: 240, detail: 520 };
+const SIZES: Record<Size, string> = {
+  thumb: '48px',
+  card: '(min-width: 1440px) 240px, (min-width: 1024px) 22vw, (min-width: 640px) 30vw, 46vw',
+  detail: '(min-width: 1024px) 520px, 90vw',
+};
+const ICON: Record<Size, string> = { thumb: 'size-9', card: 'h-[50%] w-auto', detail: 'h-[42%] w-auto' };
+const PAD: Record<Size, string> = { thumb: 'p-0.5', card: 'p-2', detail: 'p-6' };
 
-function Img({ src, alt, size, priority, onFail }: { src: string; alt: string; size: Size; priority: boolean; onFail: () => void }) {
+function Img({ src, srcSet, alt, size, priority, onFail }:
+  { src: string; srcSet?: string; alt: string; size: Size; priority: boolean; onFail: () => void }) {
   const [loaded, setLoaded] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  // An image that finished loading before hydration never fires onLoad; check once on mount.
+  useEffect(() => { const el = ref.current; if (el?.complete) { if (el.naturalWidth > 0) setLoaded(true); else onFail(); } // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-time check only
+  }, []);
   return <>
-    {!loaded && <span aria-hidden="true" className="absolute inset-0 animate-pulse bg-[#EEF1EC] motion-reduce:animate-none" />}
+    {!loaded && <span aria-hidden="true" className="absolute inset-0 animate-pulse bg-[#F4F5F2] motion-reduce:animate-none" />}
     {/* eslint-disable-next-line @next/next/no-img-element -- fixed frame, lazy, format-agnostic first-party assets with fallback */}
-    <img src={src} alt={alt} width={PX[size]} height={PX[size]} loading={priority ? 'eager' : 'lazy'} decoding="async" fetchPriority={priority ? 'high' : 'auto'}
-      onLoad={() => setLoaded(true)} onError={onFail} className={`relative h-full w-full object-contain ${size === 'thumb' ? 'p-1' : 'p-3'}`} />
+    <img ref={ref} src={src} srcSet={srcSet} sizes={srcSet ? SIZES[size] : undefined} alt={alt} width={PX[size]} height={PX[size]}
+      loading={priority ? 'eager' : 'lazy'} decoding="async" fetchPriority={priority ? 'high' : 'auto'}
+      onLoad={() => setLoaded(true)} onError={onFail} className={`relative h-full w-full object-contain ${PAD[size]}`} />
   </>;
+}
+function Badge({ children, size }: { children: string; size: Size }) {
+  if (size === 'thumb') return null; // 48px thumbnails carry the label in their alt text instead.
+  return <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-white/90 px-1.5 py-px text-[10.5px] font-medium leading-4 text-sm-muted ring-1 ring-sm-border/80">{children}</span>;
 }
 
 export function ProductImage({ name, category, image, size = 'card', priority = false }:
   { name: string; category?: string | null; image?: ProductImageSource; size?: Size; priority?: boolean }) {
   const [photoFailed, setPhotoFailed] = useState(false);
-  const [assetFailed, setAssetFailed] = useState(false);
+  const [artFailed, setArtFailed] = useState(false);
+  const frame = `relative flex items-center justify-center overflow-hidden bg-white ${FRAME[size]}`;
+  const verified = image?.kind === 'verified' && !photoFailed ? image : null;
+  if (verified) {
+    return <div className={frame} data-image-level="verified">
+      <Img src={verified.src} alt={verified.alt ?? name} size={size} priority={priority} onFail={() => setPhotoFailed(true)} />
+    </div>;
+  }
+  const art = artFailed ? null : illustrationForProduct(name, category);
+  if (art) {
+    return <div className={frame} data-image-level="illustration" data-illustration={art.id}>
+      <Img src={art.src} srcSet={art.srcSet} alt={`${art.alt} (representative illustration for ${name})`} size={size} priority={priority} onFail={() => setArtFailed(true)} />
+      <Badge size={size}>Illustration</Badge>
+    </div>;
+  }
+  if (image?.kind === 'representative' && !photoFailed) {
+    return <div className={frame} data-image-level="representative">
+      <Img src={image.src} alt={image.alt ?? `Representative image for ${name}`} size={size} priority={priority} onFail={() => setPhotoFailed(true)} />
+      <Badge size={size}>Representative image</Badge>
+    </div>;
+  }
   const kind = illustrationFor(name, category);
-  const asset = kind ? ILLUSTRATION_ASSETS[kind] : undefined;
-  const frame = `relative flex items-center justify-center overflow-hidden bg-[#F5F6F3] ${FRAME[size]}`;
-
-  if (image && !photoFailed) {
-    return <div className={`${frame} bg-white`} data-image-level={image.kind}>
-      <Img src={image.src} alt={image.alt ?? (image.kind === 'verified' ? name : `Representative image for ${name}`)} size={size} priority={priority} onFail={() => setPhotoFailed(true)} />
-      {image.kind === 'representative' && size !== 'thumb' &&
-        <span className="absolute bottom-1.5 left-1.5 rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-medium text-sm-muted ring-1 ring-sm-border">Representative image</span>}
-    </div>;
-  }
-  if (kind && asset && !assetFailed) {
-    return <div className={frame} data-image-level="illustration-asset">
-      <Img src={asset} alt={`${ILLUSTRATION_LABELS[kind]} illustration for ${name}`} size={size} priority={priority} onFail={() => setAssetFailed(true)} />
-    </div>;
-  }
   if (kind) {
-    return <div className={frame} data-image-level="illustration" role="img" aria-label={`${ILLUSTRATION_LABELS[kind]} illustration for ${name}`}>
-      <CategoryIllustration kind={kind} tile={false} className={ICON[size]} />
+    return <div className={frame} data-image-level="fallback" role="img" aria-label={`${ILLUSTRATION_LABELS[kind]} symbol for ${name}`}>
+      <CategoryIllustration kind={kind} tile={false} className={`${ICON[size]} opacity-80`} />
     </div>;
   }
   return <div className={frame} data-image-level="text" role="img" aria-label={`No image for ${name}`}>
-    <Package aria-hidden="true" className={size === 'thumb' ? 'size-5 text-sm-forest/60' : 'size-9 text-sm-forest/50'} strokeWidth={1.5} />
+    <Package aria-hidden="true" className={size === 'thumb' ? 'size-5 text-sm-forest/50' : 'size-9 text-sm-forest/40'} strokeWidth={1.5} />
   </div>;
 }

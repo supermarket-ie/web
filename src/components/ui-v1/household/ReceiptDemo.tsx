@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CircleAlert, ImageUp, ReceiptText } from 'lucide-react';
 import { Button } from '../Button';
+import { ProductImage } from '../imagery/ProductImage';
 import { DEMO_RECEIPT } from '@/lib/ui-v1/fixtures/household';
 import type { PriceIndex } from '@/lib/ui-v1/repeat';
 import type { BasketItem } from '@/lib/ui-v1/basket-model';
@@ -75,8 +76,8 @@ export function ReceiptDemo({ index }: { index: PriceIndex }) {
         <caption className="sr-only">Recognised receipt lines with what you paid and today’s price</caption>
         <thead><tr className="text-left text-xs text-sm-muted"><th scope="col" className="py-2">Product</th><th scope="col" className="w-20">Qty</th><th scope="col" className="text-right">Paid</th><th scope="col" className="text-right">Today</th></tr></thead>
         <tbody>{rows.map(r => { const c = current(r); return <tr key={r.id} className={`border-t border-sm-border align-top ${r.confirmed ? '' : 'bg-sm-warning-bg/60'}`}>
-          <td className="py-2 pr-2"><span className="block font-semibold">{c?.name ?? r.matched}</span><span className="block font-mono text-xs text-sm-muted">{r.text}</span>
-            {!r.confirmed && <button type="button" onClick={() => setRows(rs => rs.map(x => x.id === r.id ? { ...x, confirmed: true } : x))} className="mt-1 min-h-11 text-xs font-semibold text-sm-action underline">Yes, this is right</button>}</td>
+          <td className="py-2 pr-2"><div className="flex items-start gap-2.5"><ProductImage name={c?.name ?? r.matched} size="thumb" /><div className="min-w-0"><span className="block font-semibold">{c?.name ?? r.matched}</span><span className="block font-mono text-xs text-sm-muted">{r.text}</span>
+            {!r.confirmed && <button type="button" onClick={() => setRows(rs => rs.map(x => x.id === r.id ? { ...x, confirmed: true } : x))} className="mt-1 min-h-11 text-xs font-semibold text-sm-action underline">Yes, this is right</button>}</div></div></td>
           <td className="py-2"><label className="sr-only" htmlFor={`q-${r.id}`}>Quantity for {r.matched}</label>
             <input id={`q-${r.id}`} type="number" min={1} max={20} value={r.quantity} onChange={e => setRows(rs => rs.map(x => x.id === r.id ? { ...x, quantity: Math.max(1, Math.min(20, Number(e.target.value) || 1)) } : x))} className="h-11 w-16 rounded-lg border border-sm-border-strong px-2 tabular-nums" /></td>
           <td className="py-2 text-right tabular-nums text-sm-muted">{formatCents(r.paidCents * r.quantity)}</td>

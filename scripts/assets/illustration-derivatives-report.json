@@ -1,0 +1,452 @@
+{
+  "generatedFrom": "masters verified by sha256",
+  "margin": 0.06,
+  "catalogueWidth": 480,
+  "budgetBytes": 61440,
+  "items": [
+    {
+      "id": "toilet-tissue",
+      "master": "toilet-tissue-4-roll-pack.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1107x1128",
+      "sizes": {
+        "96": {
+          "bytes": 4386,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 9186,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 16744,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 26320,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 51166,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 86374,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 192748,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "hygiene-wipes",
+      "master": "hygiene-wipes-resealable-pack.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1248x983",
+      "sizes": {
+        "96": {
+          "bytes": 3840,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 7436,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 12848,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 19104,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 37450,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 58768,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 122380,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "chicken-soup",
+      "master": "chicken-soup-bowl.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1104x969",
+      "sizes": {
+        "96": {
+          "bytes": 4780,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 9546,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 16724,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 27050,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 53800,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 88930,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 186994,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "milk",
+      "master": "fresh-milk-plastic-jug.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "649x1222",
+      "sizes": {
+        "96": {
+          "bytes": 3022,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 5590,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 9568,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 14252,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 26600,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 43290,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 89000,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "butter",
+      "master": "butter-block-foil.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1209x1056",
+      "sizes": {
+        "96": {
+          "bytes": 4840,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 9400,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 16728,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 25024,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 48132,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 76046,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 162166,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "cheddar-cheese",
+      "master": "cheddar-cheese-block-slices.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1120x936",
+      "sizes": {
+        "96": {
+          "bytes": 4132,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 8504,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 13328,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 22526,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 42326,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 69564,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 158904,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "sliced-bread",
+      "master": "sliced-white-bread-loaf.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1008x1224",
+      "sizes": {
+        "96": {
+          "bytes": 4562,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 9456,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 17484,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 27724,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 53860,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 90764,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 198796,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "rice",
+      "master": "long-grain-rice-bag.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "793x1197",
+      "sizes": {
+        "96": {
+          "bytes": 3908,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 8226,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 14744,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 22552,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 43466,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 72014,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 146908,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "carrots",
+      "master": "carrots-bunch.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1133x1199",
+      "sizes": {
+        "96": {
+          "bytes": 6012,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 12816,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 24516,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 38214,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 60626,
+          "quality": 76
+        },
+        "640": {
+          "bytes": 121156,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 259180,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "washing-up-liquid",
+      "master": "washing-up-liquid-bottle.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "550x1166",
+      "sizes": {
+        "96": {
+          "bytes": 3318,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 5974,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 10780,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 16230,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 30892,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 49040,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 101648,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "toothpaste",
+      "master": "toothpaste-tube.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "1104x1066",
+      "sizes": {
+        "96": {
+          "bytes": 3298,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 6428,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 10944,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 16360,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 29850,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 47798,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 100114,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    },
+    {
+      "id": "toilet-cleaner",
+      "master": "toilet-cleaner-angled-bottle.png",
+      "masterPx": "1254x1254",
+      "trimmedPx": "563x1209",
+      "sizes": {
+        "96": {
+          "bytes": 2976,
+          "quality": 86
+        },
+        "160": {
+          "bytes": 5566,
+          "quality": 86
+        },
+        "240": {
+          "bytes": 9316,
+          "quality": 86
+        },
+        "320": {
+          "bytes": 13274,
+          "quality": 86
+        },
+        "480": {
+          "bytes": 24982,
+          "quality": 86
+        },
+        "640": {
+          "bytes": 39976,
+          "quality": 86
+        },
+        "960": {
+          "bytes": 83250,
+          "quality": 86
+        }
+      },
+      "catalogueWithinBudget": true
+    }
+  ]
+}

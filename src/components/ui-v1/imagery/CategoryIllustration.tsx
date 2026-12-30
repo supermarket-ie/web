@@ -58,14 +58,14 @@ export function CategoryIllustration({ kind, className = '', decorative = true, 
 
 export const ILLUSTRATION_KINDS = Object.keys(ART) as IllustrationKind[];
 
-// Name keywords first (most specific), then the catalogue category. Returns null when nothing applies, which
-// selects the text-first fallback rather than a misleading picture.
+// Name keywords, used only when the category is unknown. Returns null when nothing applies, which selects the
+// plain package symbol rather than a misleading picture.
 const NAME_RULES: Array<[RegExp, IllustrationKind]> = [
   // Non-food first, so "Lemon Washing Up Liquid" is cleaning, not fruit.
   [/\bwipes\b/i, 'wipes'], [/\b(?:toilet tissue|toilet roll|kitchen roll|tissues?)\b/i, 'toiletRoll'],
   [/\b(?:washing up|detergent|cleaner|bleach|laundry|bin bags)\b/i, 'cleaning'],
   [/\b(?:toothpaste|shampoo|shower gel|deodorant|soap|toothbrush)\b/i, 'toiletries'], [/\b(?:nappies|baby|infant)\b/i, 'baby'],
-  [/\b(?:milk|cream)\b/i, 'milk'], [/\b(?:bread|pan|loaf|bagels?|wraps?|pitta|rolls)\b/i, 'bread'], [/\beggs?\b/i, 'eggs'],
+  [/\b(?:milk|cream)\b/i, 'milk'], [/\b(?:bread|sliced pan|white pan|brown pan|loaf|bagels?|wraps?|pitta)\b/i, 'bread'], [/\beggs?\b/i, 'eggs'],
   [/\bbutter\b/i, 'butter'], [/\b(?:cheese|cheddar|mozzarella|brie)\b/i, 'cheese'], [/\brice\b/i, 'rice'],
   [/\b(?:pasta|penne|spaghetti|fusilli|noodles?)\b/i, 'pasta'], [/\b(?:cereal|weetabix|cornflakes|porridge|oats|granola|muesli)\b/i, 'cereal'],
   [/\bsoups?\b/i, 'soup'], [/\b(?:tinned|canned|beans|chopped tomatoes)\b/i, 'canned'], [/\b(?:apples?|bananas?|oranges?|grapes|berries|pears?|lemons?)\b/i, 'fruit'],
@@ -78,8 +78,14 @@ const CATEGORY_RULES: Record<string, IllustrationKind> = {
   tinned: 'canned', beverages: 'beverages', frozen: 'frozen', household: 'cleaning', 'personal-care': 'toiletries', fish: 'fish', baby: 'baby',
   'pet-care': 'pet', 'dairy-alternatives': 'milk',
 };
+/**
+ * Neutral fallback symbol. The catalogue category decides when it is known, so a name never pulls in a misleading
+ * product symbol (e.g. "Dairy Milk" chocolate in Snacks gets no milk carton). Name keywords are used only when the
+ * category is missing or unmapped.
+ */
 export function illustrationFor(name: string, category?: string | null): IllustrationKind | null {
-  for (const [pattern, kind] of NAME_RULES) if (pattern.test(name)) return kind;
   const slug = (category ?? '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return CATEGORY_RULES[slug] ?? null;
+  if (slug) return CATEGORY_RULES[slug] ?? null;
+  for (const [pattern, kind] of NAME_RULES) if (pattern.test(name)) return kind;
+  return null;
 }

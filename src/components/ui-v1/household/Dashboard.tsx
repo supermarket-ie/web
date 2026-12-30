@@ -5,6 +5,7 @@ import { ArrowRight, ClipboardList, Repeat, Settings2, ShoppingCart, TrendingDow
 import { useBasket } from '../basket/BasketProvider';
 import { BudgetProgress } from '../BudgetProgress';
 import { Button, ButtonLink } from '../Button';
+import { ProductImage } from '../imagery/ProductImage';
 import { useHousehold, useSavedLists } from '@/lib/ui-v1/stores';
 import { repeatList, type PriceIndex, type RepeatChange } from '@/lib/ui-v1/repeat';
 import type { BasketItem } from '@/lib/ui-v1/basket-model';
@@ -17,8 +18,8 @@ import { useRouter } from 'next/navigation';
 export function ChangeList({ changes }: { changes: RepeatChange[] }) {
   if (!changes.length) return <p className="text-sm text-sm-muted">No changes since this list was saved.</p>;
   return <ul className="divide-y divide-sm-border text-sm">{changes.map(c => <li key={`${c.kind}-${c.key}`} className="flex items-start justify-between gap-3 py-2">
-    <span className="min-w-0">{c.name}<span className="block text-xs text-sm-muted">{
-      c.kind === 'price' ? 'Price changed' : c.kind === 'pack' ? `Pack changed: ${c.from ?? '?'} → ${c.to ?? '?'}` : c.kind === 'missing' ? 'No current price' : c.kind === 'expired' ? 'Price too old' : 'Accepted alternative: confirm again'}</span></span>
+    <span className="flex min-w-0 items-start gap-2.5"><ProductImage name={c.name} size="thumb" /><span className="min-w-0">{c.name}<span className="block text-xs text-sm-muted">{
+      c.kind === 'price' ? 'Price changed' : c.kind === 'pack' ? `Pack changed: ${c.from ?? '?'} → ${c.to ?? '?'}` : c.kind === 'missing' ? 'No current price' : c.kind === 'expired' ? 'Price too old' : 'Accepted alternative: confirm again'}</span></span></span>
     {c.kind === 'price' && <span className={`inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums ${c.toCents > c.fromCents ? 'text-sm-error-ink' : 'text-sm-success-ink'}`}>
       {c.toCents > c.fromCents ? <TrendingUp aria-hidden="true" className="size-4" /> : <TrendingDown aria-hidden="true" className="size-4" />}
       {formatCents(c.fromCents)} → {formatCents(c.toCents)}<span className="sr-only">{c.toCents > c.fromCents ? ' (higher)' : ' (lower)'}</span></span>}
@@ -101,6 +102,8 @@ export function Lists({ previous, index, now }: { previous: { savedAt: string; i
         <div className="flex gap-2"><Button size="sm" onClick={() => { proposeBasket(r.items, l.name); router.push(`${PREVIEW_BASE}/basket`); }}><Repeat aria-hidden="true" className="size-4" />Repeat</Button>
           {!l.sample && <Button size="sm" tone="ghost" onClick={() => setLists(ls => ls.filter(x => x.id !== l.id))}>Delete</Button>}</div>
       </div>
+      <ul aria-label={`Products in ${l.name}`} className="mt-3 flex flex-wrap gap-1.5">{l.items.slice(0, 8).map(it => <li key={`${it.productId}-${it.retailer}`} title={it.name}><ProductImage name={it.name} category={it.category} size="thumb" /></li>)}
+        {l.items.length > 8 && <li className="flex size-12 items-center justify-center rounded-lg bg-sm-mint text-xs font-semibold text-sm-forest">+{l.items.length - 8}</li>}</ul>
       <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-sm-action">{r.changes.length} {r.changes.length === 1 ? 'change' : 'changes'} since saved</summary><ChangeList changes={r.changes} /></details>
     </li>; })}</ul>
   </div>;
