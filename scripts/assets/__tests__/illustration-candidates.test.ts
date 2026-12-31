@@ -32,6 +32,10 @@ describe('coverage candidate categories', () => {
     ['Chocolate Mini Rolls', 'Bakery', 'rolls-bagels'],
     ["Ella's Kitchen Apricot & Banana Baby Rice 4+ Months 120g", 'Baby', 'bananas'],
   ])('%s is not assigned to %s', (name, category, wrong) => expect(id(name, category)).not.toBe(wrong));
+  it('keeps Brennans Super Bread out of every candidate category until its variant is verified', () => {
+    expect(id('Brennans Super Bread 800g', 'Bakery')).toBeNull();
+    expect(id('Brennans Half Pan Super Bread 390g', 'Bakery')).toBeNull();
+  });
   it('has unique ids and every candidate allows at least one catalogue category', () => {
     expect(new Set(CANDIDATES.map(c => c.id)).size).toBe(CANDIDATES.length);
     for (const c of CANDIDATES) expect(c.categories.length).toBeGreaterThan(0);

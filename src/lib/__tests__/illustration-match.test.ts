@@ -67,6 +67,9 @@ describe('illustration matching (approved scopes)', () => {
     ['Low price offer', null],
   ])('%s gets the neutral fallback', (name, category) => expect(matchIllustration(name, category).status).not.toBe('matched'));
 
+  it('leaves Brennans Super Bread unclassified until its exact variant is verified (owner decision, 30 Dec)', () => {
+    for (const name of ['Brennans Super Bread 800g', 'Brennans Half Pan Super Bread 390g']) expect(matchIllustration(name, 'Bakery').status).toBe('none');
+  });
   it('uses whole words only', () => {
     expect(id('Price Check Pack')).toBe('none');
     expect(id('Ricecrumb Bites')).toBe('none');

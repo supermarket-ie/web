@@ -1,4 +1,5 @@
 import 'server-only';
+import { readFileSync } from 'node:fs';
 import { buildProductCatalogue, type CatalogueProduct } from '@/lib/product-catalogue';
 import { getProductCatalogue } from '@/lib/product-catalogue-data';
 import type { ProductPrice } from '@/lib/price-data';
@@ -22,9 +23,13 @@ export const previewDataMode = (): PreviewDataMode => (process.env.SMIE_UI_PREVI
 export async function getPreviewCatalogue(now = Date.now()): Promise<{ products: CatalogueProduct[]; mode: PreviewDataMode }> {
   if (previewDataMode() === 'live') return { products: await getProductCatalogue(), mode: 'live' };
   const newest = now - 6 * 3600_000;
-  const prices: ProductPrice[] = SAMPLE_OFFERS.map(o => ({ ...o, was_price: null, on_promotion: false, store_url: null,
+  // Local scale testing only: SMIE_UI_PREVIEW_SAMPLE_FILE points at a JSON { records, offers } export in the same
+  // shape as the committed sample (preview routes are gated, so this never runs in production).
+  const file = process.env.SMIE_UI_PREVIEW_SAMPLE_FILE;
+  const sample = file ? JSON.parse(readFileSync(file, 'utf8')) as { records: typeof SAMPLE_RECORDS; offers: typeof SAMPLE_OFFERS } : { records: SAMPLE_RECORDS, offers: SAMPLE_OFFERS };
+  const prices: ProductPrice[] = sample.offers.map(o => ({ ...o, was_price: null, on_promotion: false, store_url: null,
     observed_at: new Date(newest - o.age_ms).toISOString(), source: 'sample', relationship_type: 'exact', freshness_state: 'fresh' }));
-  return { products: buildProductCatalogue(SAMPLE_RECORDS, prices, now), mode: 'sample' };
+  return { products: buildProductCatalogue(sample.records, prices, now), mode: 'sample' };
 }
 
 /**
