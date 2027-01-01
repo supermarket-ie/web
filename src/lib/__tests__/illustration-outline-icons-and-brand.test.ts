@@ -68,3 +68,20 @@ describe('brand files (Creative review 02)', () => {
     for (const f of ['smie-app-dark.svg', 'smie-app-mint.svg']) expect(existsSync(pub(`/brand/${f}`))).toBe(true);
   });
 });
+describe('department banners (Creative review 02)', () => {
+  it('registers all four featured departments as decorative 3:2 WebP at 480 and 960 only', async () => {
+    const { DEPARTMENT_BANNERS, FEATURED_DEPARTMENTS } = await import('@/lib/visual-assets');
+    const { readdirSync } = await import('node:fs');
+    for (const id of FEATURED_DEPARTMENTS) {
+      const b = DEPARTMENT_BANNERS[id]!;
+      expect(b.alt).toBe('');
+      expect(b.width * 2).toBe(b.height * 3);
+      for (const w of [480, 960]) {
+        const buf = readFileSync(pub(`/visual-assets/banners/${id}-${w}.webp`));
+        expect(buf.subarray(8, 12).toString('ascii')).toBe('WEBP');
+        expect(b.srcSet).toContain(`${id}-${w}.webp ${w}w`);
+      }
+    }
+    expect(readdirSync('public/visual-assets/banners').sort()).toEqual(FEATURED_DEPARTMENTS.flatMap(id => [`${id}-480.webp`, `${id}-960.webp`]).sort());
+  });
+});

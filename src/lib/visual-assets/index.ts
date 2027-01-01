@@ -17,14 +17,20 @@ export type VisualAsset = { src: string; srcSet?: string; width: number; height:
 export const FEATURED_DEPARTMENTS = ['fresh-food', 'dairy', 'food-cupboard', 'household'] as const;
 export type FeaturedDepartment = (typeof FEATURED_DEPARTMENTS)[number];
 
+/** Family 1: department banner artwork, one 3:2 WebP (480 and 960 wide) per featured department. */
+const banner = (id: FeaturedDepartment): VisualAsset => ({
+  src: `/visual-assets/banners/${id}-960.webp`,
+  srcSet: `/visual-assets/banners/${id}-480.webp 480w, /visual-assets/banners/${id}-960.webp 960w`,
+  width: 960, height: 640, alt: '', // decorative: the card's live text names the department
+});
 /**
- * Family 1: department banner artwork. Empty until the commissioned compositions are supplied, e.g.
- *   DEPARTMENT_BANNERS['fresh-food'] = { src: '/visual-assets/banners/fresh-food-960.webp',
- *     srcSet: '/visual-assets/banners/fresh-food-480.webp 480w, /visual-assets/banners/fresh-food-960.webp 960w',
- *     width: 960, height: 640, alt: '' };   // decorative: the banner's text label names the department
- * Recommended master: 1920x1280 (3:2), safe area in the central 80%; shown with object-fit: cover.
+ * Creative review 02 banners: transparent compositions padded to 3:2 by banners.sh (artwork on the right, the
+ * left ~38% clear for the department name). Masters (1254x1254 RGBA) stay private in
+ * ~/Developer/smie-creative-review-02/masters with a SHA256SUMS file; only the 480 and 960 derivatives are published.
  */
-export const DEPARTMENT_BANNERS: Partial<Record<FeaturedDepartment, VisualAsset>> = {};
+export const DEPARTMENT_BANNERS: Partial<Record<FeaturedDepartment, VisualAsset>> = {
+  'fresh-food': banner('fresh-food'), dairy: banner('dairy'), 'food-cupboard': banner('food-cupboard'), household: banner('household'),
+};
 
 /**
  * Family 3: compact outline icons (Creative review 02): forest-green (#003B10) strokes on a transparent 48x48
