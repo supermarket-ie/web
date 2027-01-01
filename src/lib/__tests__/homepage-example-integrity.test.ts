@@ -3,261 +3,234 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { buildHomepageExample, HOMEPAGE_EXAMPLE_ITEMS, validateHomepageExample } from '../homepage-shop-example';
 import { summariseExample } from '../homepage-example-summary';
+import { skuKey, type SkuSharingIndex } from '../purchase-eligibility';
+import { compareBasket, classifyOfferGroup } from '../comparison-policy';
 import { buildShopCatalogue } from '../shop-builder-catalogue';
 import { weeklyShopTotals, type WeeklyItem } from '../weekly-shop';
-import type { PairReview } from '../comparison-policy';
 import type { ProductPrice } from '../price-data';
 import { ProductProofContent } from '@/components/homepage/ProductProofContent';
 
-const now = Date.parse('2026-12-18T12:00:00Z');
-const observed = '2026-12-18T08:00:00Z';
-const itemName = (i: number) => HOMEPAGE_EXAMPLE_ITEMS[i].name;
+const now = Date.parse('2026-12-28T12:00:00Z');
+const observed = '2026-12-28T06:41:00Z';
+
+// Live-shaped SuperValu titles and prices (28 Dec 2026). Values below are computed from these, never asserted
+// as constants in the code under test.
+const SUPERVALU: Array<[string, number]> = [
+  ['SuperValu Fresh Irish Whole Milk (2 L)', 2.25], ['SuperValu Carrots (1 kg)', 0.49], ['SuperValu Basmati Rice  (1 kg)', 1.59],
+  ['Fairy Max Power Lemon Washing Up Liquid (660 ml)', 4.25], ['Colgate Cavity Protection Toothpaste (75 ml)', 2.49],
+  ['Andrex Complete Clean Toilet Tissue (4 Roll)', 3.95], ['Kerrygold Irish Creamery Salted Butter (400 g)', 4.99],
+  ['Kilmeaden Fully Mature White Cheddar Block (200 g)', 3.75], ['Weetabix 24 Pack (430 g)', 4.79],
+  ['SuperValu Organic Onions (1 kg)', 1.8], ['SuperValu Broccoli  (350 g)', 1.75], ['SuperValu Chopped Tomatoes (400 g)', 1.0],
+];
 const row = (i: number, patch: Partial<ProductPrice> = {}): ProductPrice => {
   const store = patch.store ?? 'supervalu';
   return {
-    store_product_id: `${store}-${i}`, canonical_product_id: HOMEPAGE_EXAMPLE_ITEMS[i].id, canonical_name: itemName(i),
-    category: 'Household', store, price: 2.25, was_price: null, on_promotion: false,
-    store_product_name: itemName(i), store_sku: `${store}${i}`, store_url: null, observed_at: observed,
+    store_product_id: `${store}-${i}`, canonical_product_id: HOMEPAGE_EXAMPLE_ITEMS[i].id, canonical_name: HOMEPAGE_EXAMPLE_ITEMS[i].name,
+    category: 'Household', store, price: SUPERVALU[i][1], was_price: null, on_promotion: false,
+    store_product_name: SUPERVALU[i][0], store_sku: `${store}${i}`, store_url: null, observed_at: observed,
     source: 'direct', relationship_type: 'exact', freshness_state: 'fresh', ...patch,
   };
 };
-const all = (patch: Partial<ProductPrice> = {}) => HOMEPAGE_EXAMPLE_ITEMS.map((_, i) => row(i, patch));
-/** All twelve SuperValu rows, with one product's row replaced. */
-const replace = (i: number, patch: Partial<ProductPrice>) => HOMEPAGE_EXAMPLE_ITEMS.map((_, k) => row(k, k === i ? patch : {}));
-const hash = (c: string) => c.repeat(64);
-const review = (left: string, right: string, classification: PairReview['classification']): PairReview => ({
-  left_offer_id: left, right_offer_id: right, classification, left_source_hash: hash('a'), right_source_hash: hash('b'),
-  left_captured_at: '2026-12-17T08:00:00Z', right_captured_at: '2026-12-17T08:00:00Z', reviewed_at: '2026-12-17T09:00:00Z',
-  rationale: 'fixture', reviewer: 'fixture',
-});
-const lineSum = (example: ReturnType<typeof buildHomepageExample>) => example.lines.reduce((sum, l) => sum + (l.lineCents ?? 0), 0);
+const supervalu = () => HOMEPAGE_EXAMPLE_ITEMS.map((_, i) => row(i));
+/** Sharing read covering every row, each SKU held only by its own record, plus any extra holders. */
+const sharingFor = (rows: ProductPrice[], extra: Record<string, string[]> = {}): SkuSharingIndex => new Map(rows.map(r => {
+  const key = skuKey(r.store, r.store_sku);
+  return [key, [{ storeProductId: r.store_product_id!, productId: r.canonical_product_id, canonicalName: r.canonical_name },
+    ...(extra[key] ?? []).map((name, k) => ({ storeProductId: `${key}-x${k}`, productId: `${key}-p${k}`, canonicalName: name }))]];
+}));
+const KILMEADEN_CONFLICT = { [skuKey('supervalu', 'supervalu7')]: ['Kilmeaden Mature White Block Cheddar Cheese 200g'] };
+const build = (rows: ProductPrice[], extra: Record<string, string[]> = {}, at = now) => buildHomepageExample(rows, at, sharingFor(rows, extra));
+const sumIncluded = (e: ReturnType<typeof build>) => e.lines.reduce((s, l) => s + (l.lineCents ?? 0), 0);
+const sumCents = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
-describe('homepage example: eligibility and reconciliation', () => {
-  it('fully priced single-retailer basket reconciles to the cent', () => {
-    const example = buildHomepageExample(all({ price: 1.11 }), now);
-    expect(example.store).toBe('supervalu');
-    expect(example.pricedCount).toBe(12);
-    expect(example.excludedCount + example.unpricedCount).toBe(0);
-    expect(example.total).toBe(15.54);
-    expect(example.subtotalCents).toBe(lineSum(example));
-    expect(validateHomepageExample(example, now)).toEqual([]);
+describe('homepage fixture: per-line purchase eligibility', () => {
+  it('without the shared-SKU conflict: 10 of 12 confirmed, organic onions and broccoli need approval, conditional total completes', () => {
+    const e = build(supervalu());
+    const status = Object.fromEntries(e.lines.map(l => [l.name, l.status]));
+    expect(status).toEqual({
+      'Fresh Whole Milk 2L': 'included', 'Carrots 1kg': 'included', 'Basmati Rice 1kg': 'included',
+      'Fairy Max Power Lemon Washing Up Liquid 660ml': 'included', 'Colgate Cavity Protection Toothpaste 75ml': 'included',
+      'Andrex Complete Clean Toilet Tissue (4 Roll)': 'included', 'Kerrygold Irish Creamery Salted Butter 400g': 'included',
+      'Kilmeaden Fully Mature White Cheddar 200g': 'included', 'Weetabix 24 Pack': 'included',
+      'Onions 1kg': 'needs_acceptance', 'Broccoli': 'needs_acceptance', 'Chopped Tomatoes 400g': 'included',
+    });
+    const expectedConfirmed = sumCents(HOMEPAGE_EXAMPLE_ITEMS.map((item, i) => (i === 9 || i === 10 ? 0 : Math.round(SUPERVALU[i][1] * 100) * item.quantity)));
+    expect(e.pricedCount).toBe(10);
+    expect(e.subtotalCents).toBe(expectedConfirmed);
+    expect(e.subtotalCents).toBe(sumIncluded(e));
+    expect(e.needsAcceptanceCount).toBe(2);
+    expect(e.conditionalTotalCents).toBe(expectedConfirmed + 180 + 175);
+    expect(e.total).toBeNull();
+    expect(validateHomepageExample(e, now)).toEqual([]);
+    // The figures the owner expected from the design (€32.80 / €36.35) follow from the data.
+    expect([e.subtotal, e.conditionalTotal]).toEqual([32.8, 36.35]);
   });
 
-  it('partially priced basket gives a subtotal, never a complete total, and counts the gap', () => {
-    const example = buildHomepageExample(all().slice(0, 9), now);
-    expect(example.pricedCount).toBe(9);
-    expect(example.unpricedCount).toBe(3);
-    expect(example.total).toBeNull();
-    expect(example.subtotalCents).toBe(lineSum(example));
-    const summary = summariseExample(example, 'fresh', 0);
-    expect(summary.coverage).toBe('9 of 12 items priced');
-    expect(summary.exclusion).toContain('3 items excluded from subtotal');
-    expect(summary.totalLabel).toBe('Priced items subtotal');
-    expect(example.lines.filter(l => l.status === 'unpriced').every(l => l.lineTotal === null && l.lineCents === null)).toBe(true);
+  it('with the live Kilmeaden shared-SKU conflict: the cheddar is ambiguous, so 9 of 12 and no conditional total', () => {
+    const e = build(supervalu(), KILMEADEN_CONFLICT);
+    const cheddar = e.lines[7];
+    expect(cheddar.status).toBe('excluded');
+    expect(cheddar.decision).toMatchObject({ kind: 'ambiguous', reasons: ['shared_sku_conflict'] });
+    expect(cheddar.lineCents).toBeNull();
+    expect(e.pricedCount).toBe(9);
+    expect(e.subtotalCents).toBe(3280 - 375);
+    expect(e.needsAcceptanceCount).toBe(2);
+    // Accepting both alternatives would not complete the basket, so no conditional total is offered.
+    expect(e.conditionalTotalCents).toBeNull();
+    expect(validateHomepageExample(e, now)).toEqual([]);
   });
 
-  it('excludes a reviewed different-pack offer from the line amount and the subtotal', () => {
-    // The canonical "Broccoli" names no pack, so a retailer's "(350 g)" offer is a different pack by the pack policy.
-    const rows = [...replace(10, { store_product_name: 'Broccoli (350 g)', price: 1.75 }), row(10, { store: 'tesco', price: 1.5 })];
-    const example = buildHomepageExample(rows, now, [review('supervalu-10', 'tesco-10', 'comparable_alternative')]);
-    const broccoli = example.lines[10];
-    expect(broccoli.status).toBe('excluded');
-    expect(broccoli.exclusion).toBe('different_pack');
-    expect(broccoli.lineTotal).toBeNull();
-    expect(broccoli.offer?.name).toBe('Broccoli (350 g)');
-    expect(example.pricedCount).toBe(11);
-    expect(example.total).toBeNull();
-    expect(example.subtotalCents).toBe(lineSum(example));
-  });
-
-  it('excludes an incompatible own-label offer and shows no amount for it', () => {
-    const rows = [...replace(1, { store_product_name: 'SuperValu Carrots 1kg' }), row(1, { store: 'tesco', store_product_name: 'Tesco Carrots 1kg' })];
-    const example = buildHomepageExample(rows, now);
-    const carrots = example.lines[1];
-    expect(carrots.status).toBe('excluded');
-    expect(carrots.exclusion).toBe('not_comparable');
-    expect(carrots.lineTotal).toBeNull();
-    expect(carrots.offer?.name).toBe('SuperValu Carrots 1kg');
-    expect(example.pricedCount).toBe(11);
-  });
-
-  it('keeps an unverified multi-retailer offer, labelled unverified, and counts it', () => {
-    const example = buildHomepageExample([...all(), row(3, { store: 'tesco', price: 9 })], now);
-    expect(example.lines[3].status).toBe('included');
-    expect(example.lines[3].basis).toBe('unverified');
-    expect(example.basisCounts.unverified).toBe(1);
-    expect(example.basisCounts.singleRetailer).toBe(11);
-    expect(summariseExample(example, 'fresh', 0).verification).toContain('1 price is not yet verified');
-  });
-
-  it('keeps a same-pack comparable alternative, labelled as similar', () => {
-    const rows = [...all(), row(3, { store: 'tesco', price: 9 })];
-    const example = buildHomepageExample(rows, now, [review('supervalu-3', 'tesco-3', 'comparable_alternative')]);
-    expect(example.lines[3].status).toBe('included');
-    expect(example.lines[3].basis).toBe('alternative');
-    expect(example.basisCounts.alternative).toBe(1);
-  });
-
-  it('prices multiple quantities in integer cents', () => {
-    const example = buildHomepageExample(all({ price: 0.29 }), now);
-    const milk = example.lines[0];
-    expect(milk.quantity).toBe(2);
-    expect(milk.lineCents).toBe(58);
-    expect(milk.lineTotal).toBe(0.58);
-    expect(example.lines[11].lineCents).toBe(58);
-  });
-
-  it('avoids floating-point drift: exact cent reconciliation for awkward prices', () => {
-    const prices = [0.1, 0.2, 0.29, 1.15, 4.35, 0.07, 19.99, 2.675, 3.3, 0.57, 1.1, 0.33];
-    const example = buildHomepageExample(HOMEPAGE_EXAMPLE_ITEMS.map((_, i) => row(i, { price: Math.round(prices[i] * 100) / 100 })), now);
-    expect(Number.isInteger(example.subtotalCents)).toBe(true);
-    expect(example.subtotalCents).toBe(lineSum(example));
-    expect(example.subtotal).toBe(example.subtotalCents! / 100);
-    expect(example.lines.every(l => l.lineCents === null || Number.isInteger(l.lineCents))).toBe(true);
-  });
-
-  it('shows no prices and no zero when nothing is available', () => {
-    const example = buildHomepageExample([], now);
-    expect(example.store).toBeNull();
-    expect(example.subtotal).toBeNull();
-    expect(example.total).toBeNull();
-    expect(example.lines.every(l => l.status === 'unpriced' && l.lineTotal === null)).toBe(true);
-    expect(summariseExample(example, 'unavailable', null).coverage).toBeNull();
-  });
-
-  it('ignores expired and future price observations', () => {
-    const expired = buildHomepageExample(all({ observed_at: '2026-12-10T08:00:00Z' }), now);
-    expect(expired.store).toBeNull();
-    const future = buildHomepageExample(all({ observed_at: '2026-12-19T08:00:00Z' }), now);
-    expect(future.store).toBeNull();
-  });
-
-  it('uses the oldest included observation, not the newest and not an excluded one', () => {
-    const rows = all().map((r, i) => i === 4 ? { ...r, observed_at: '2026-12-16T09:00:00Z' } : r);
-    const example = buildHomepageExample(rows, now);
-    expect(example.oldestCheck).toBe('2026-12-16T09:00:00Z');
-    expect(example.newestCheck).toBe(observed);
-    expect(summariseExample(example, 'fresh', 0).checked).toBe('Oldest price checked 16 December');
-    // An excluded line's older date must not become the basket date.
-    const own = [...replace(1, { store_product_name: 'SuperValu Carrots 1kg', observed_at: '2026-12-13T09:00:00Z' }), row(1, { store: 'tesco', store_product_name: 'Tesco Carrots 1kg' })];
-    expect(buildHomepageExample(own, now).oldestCheck).toBe(observed);
-    expect(summariseExample(buildHomepageExample(all(), now), 'fresh', 0).checked).toBe('Prices checked 18 December');
-  });
-
-  it('never mixes retailers: all included lines come from the one chosen store', () => {
-    const tescoPartial = HOMEPAGE_EXAMPLE_ITEMS.slice(0, 5).map((_, i) => row(i, { store: 'tesco', price: 0.5 }));
-    const example = buildHomepageExample([...all(), ...tescoPartial], now);
-    expect(example.store).toBe('supervalu');
-    const chosen = buildShopCatalogue([...all(), ...tescoPartial], now);
-    const supervaluCents = chosen.reduce((s, p) => s + Math.round(p.offers.supervalu!.price * 100) * HOMEPAGE_EXAMPLE_ITEMS.find(i => i.id === p.id)!.quantity, 0);
-    expect(example.subtotalCents).toBe(supervaluCents);
-    expect(example.lines.every(l => l.offer === null || l.offer.price === 2.25)).toBe(true);
-  });
-
-  it('selects the more complete retailer even when a partial one is cheaper', () => {
-    const example = buildHomepageExample([...all({ store: 'dunnes', price: 3 }), row(0, { store: 'tesco', price: 0.1 })], now);
-    expect(example.store).toBe('dunnes');
-    expect(example.pricedCount).toBe(12);
+  it('shows own-label lines as own brand and keeps the requested intent visible', () => {
+    const e = build(supervalu());
+    expect(e.lines.filter(l => l.ownLabel).map(l => l.name)).toEqual(['Fresh Whole Milk 2L', 'Carrots 1kg', 'Basmati Rice 1kg', 'Chopped Tomatoes 400g']);
   });
 });
 
-describe('homepage example: regression for the 18 December subtotal discrepancy', () => {
-  // Shape of the live data: a SuperValu offer exists for all twelve products, but five of them are
-  // SuperValu own-label/other-store-incompatible products. The old page printed every offer's amount and
-  // summed only the eligible ones.
-  const own = new Set([0, 2, 9, 10, 11]);
-  const prices = [
-    ...[4.5 / 2, 0.49, 1.59, 4.25, 2.49, 3.95, 4.99, 3.75, 4.79, 1.8, 1.75, 1].map((price, i) =>
-      row(i, { price, store_product_name: own.has(i) ? `SuperValu ${itemName(i)}` : itemName(i) })),
-    ...[...own].map(i => row(i, { store: 'tesco', price: 2, store_product_name: `Tesco ${itemName(i)}` })),
-    ...[3, 4, 5].map(i => row(i, { store: 'dunnes', price: 5 })),
-  ];
-
-  it('reproduces the original failure: the old per-line rule over-reports against the shared calculation', () => {
-    const catalogue = buildShopCatalogue(prices, now);
-    const items: WeeklyItem[] = HOMEPAGE_EXAMPLE_ITEMS.map(item => ({ ...item, name: catalogue.find(c => c.id === item.id)!.name, offers: catalogue.find(c => c.id === item.id)!.offers }));
-    const quantities = Object.fromEntries(items.map(i => [i.id, i.quantity]));
-    const supervalu = weeklyShopTotals(items, quantities).find(t => t.store === 'supervalu')!;
-    // Old page: show Math.round(price*100)*quantity for every offer that merely exists.
-    const oldDisplayedCents = items.reduce((s, i) => s + (i.offers.supervalu ? Math.round(i.offers.supervalu.price * 100) * i.quantity : 0), 0);
-    expect(supervalu.subtotal).not.toBeNull();
-    expect(oldDisplayedCents).toBeGreaterThan(Math.round(supervalu.subtotal! * 100));
-    expect(supervalu.excludedComparisonCount).toBe(own.size);
+describe('homepage example: reconciliation and money', () => {
+  it('integer cents for multiple quantities and awkward prices', () => {
+    const rows = supervalu().map((r, i) => ({ ...r, price: [0.1, 0.29, 1.15, 4.35, 0.07, 19.99, 2.68, 3.3, 0.57, 1.1, 0.33, 0.2][i] }));
+    const e = build(rows);
+    expect(e.lines[0].lineCents).toBe(20);              // 2 x 10c
+    expect(e.lines[11].lineCents).toBe(40);             // 2 x 20c
+    expect(Number.isInteger(e.subtotalCents)).toBe(true);
+    expect(e.subtotalCents).toBe(sumIncluded(e));
+    expect(e.subtotal).toBe(e.subtotalCents! / 100);
   });
 
-  it('shows an amount only for lines that are in the subtotal, so the visible amounts add up exactly', () => {
-    const example = buildHomepageExample(prices, now);
-    expect(example.store).toBe('supervalu');
-    const shown = example.lines.filter(l => l.lineTotal !== null);
-    expect(shown).toHaveLength(7);
-    expect(shown.reduce((s, l) => s + Math.round(l.lineTotal! * 100), 0)).toBe(example.subtotalCents);
-    for (const i of own) {
-      expect(example.lines[i].status).toBe('excluded');
-      expect(example.lines[i].lineTotal).toBeNull();
-    }
-    expect(example.pricedCount).toBe(7);
-    expect(example.excludedCount).toBe(5);
-    expect(example.total).toBeNull();
+  it('a fully confirmed basket gives a complete total', () => {
+    const rows = supervalu().map((r, i) => i === 9 ? { ...r, store_product_name: 'SuperValu Onions (1 kg)' } : i === 10 ? { ...r, store_product_name: 'SuperValu Broccoli' } : r);
+    const e = build(rows);
+    expect(e.pricedCount).toBe(12);
+    expect(e.total).toBe(e.subtotal);
+    expect(e.conditionalTotalCents).toBeNull();
   });
 
-  it('agrees with the shared basket calculation for every store', () => {
-    const example = buildHomepageExample(prices, now);
-    const catalogue = buildShopCatalogue(prices, now);
+  it('a partially priced basket never claims a total, and a missing price is never zero', () => {
+    const e = build(supervalu().slice(0, 8));
+    expect(e.unpricedCount).toBe(4);
+    expect(e.total).toBeNull();
+    expect(e.conditionalTotalCents).toBeNull();
+    expect(e.lines.filter(l => l.status === 'unpriced').every(l => l.lineCents === null && l.alternativeCents === null)).toBe(true);
+  });
+
+  it('no prices: no store, no amounts', () => {
+    const e = buildHomepageExample([], now, new Map());
+    expect(e.store).toBeNull();
+    expect(e.subtotal).toBeNull();
+    expect(e.lines.every(l => l.status === 'unpriced' && l.lineCents === null)).toBe(true);
+  });
+
+  it('expired and future observations are unpriced', () => {
+    expect(build(supervalu().map(r => ({ ...r, observed_at: '2026-12-20T11:00:00Z' }))).store).toBeNull();
+    expect(build(supervalu().map(r => ({ ...r, observed_at: '2026-12-29T11:00:00Z' }))).store).toBeNull();
+  });
+
+  it('an offer whose sharing was not checked is not confirmed', () => {
+    const rows = supervalu();
+    const sharing = sharingFor(rows);
+    sharing.delete(skuKey('supervalu', 'supervalu1'));
+    const e = buildHomepageExample(rows, now, sharing);
+    expect(e.lines[1].decision).toEqual({ kind: 'ambiguous', reasons: ['sku_sharing_unchecked'] });
+  });
+
+  it('two offers for one product at one retailer are ambiguous, never "the first"', () => {
+    const e = build([...supervalu(), row(1, { store_product_id: 'supervalu-1b', store_sku: 'supervalu1b', store_product_name: 'SuperValu Carrots (500 g)' })]);
+    expect(e.lines[1].status).toBe('excluded');
+  });
+
+  it('uses the oldest confirmed observation, not an excluded or pending one', () => {
+    const rows = supervalu().map((r, i) => i === 4 ? { ...r, observed_at: '2026-12-26T09:00:00Z' } : i === 9 ? { ...r, observed_at: '2026-12-24T09:00:00Z' } : r);
+    const e = build(rows);
+    expect(e.oldestCheck).toBe('2026-12-26T09:00:00Z');
+    expect(summariseExample(e, 'fresh', 0).checked).toBe('Oldest price checked 26 December');
+  });
+});
+
+describe('retailer selection and cross-retailer invariance', () => {
+  it('chooses the retailer with the most confirmed products, never mixing retailers', () => {
+    const tesco = HOMEPAGE_EXAMPLE_ITEMS.slice(0, 5).map((_, i) => row(i, { store: 'tesco', price: 0.1, store_product_name: SUPERVALU[i][0].replace('SuperValu', 'Tesco') }));
+    const e = build([...supervalu(), ...tesco]);
+    expect(e.store).toBe('supervalu');
+    expect(e.lines.filter(l => l.offer).every(l => l.offer!.storeProductId.startsWith('supervalu-'))).toBe(true);
+  });
+
+  it('a SuperValu line decision is unchanged when another retailer offer is added, removed or expires', () => {
+    const base = build(supervalu()).lines.map(l => l.decision);
+    const withTesco = [...supervalu(), row(0, { store: 'tesco', store_product_name: 'Tesco Whole Milk 2 Litre', price: 2.19 })];
+    expect(build(withTesco).lines.map(l => l.decision)).toEqual(base);
+    expect(build(withTesco.map(r => r.store === 'tesco' ? { ...r, observed_at: '2026-12-10T00:00:00Z' } : r)).lines.map(l => l.decision)).toEqual(base);
+    expect(build(supervalu()).lines.map(l => l.decision)).toEqual(base);
+  });
+
+  it('purchase eligibility never makes an own-label line an exact cross-retailer match; comparison output is unchanged', () => {
+    const rows = [...supervalu(), row(0, { store: 'tesco', store_product_name: 'Tesco Whole Milk 2 Litre', price: 2.19 }),
+      row(2, { store: 'dunnes', store_product_name: 'Dunnes Stores Basmati Rice 1kg', price: 1.59 })];
+    const e = build(rows);
+    expect(e.lines[0].status).toBe('included');
+    expect(e.lines[0].crossStore).toBe('not_comparable');
+    expect(e.lines[2].crossStore).toBe('not_comparable');
+    // The comparison layer itself, called directly, still says what it said before purchase eligibility existed.
+    const milk = classifyOfferGroup([{ store: 'supervalu', storeProductId: 'supervalu-0', name: SUPERVALU[0][0], price: 2.25 },
+      { store: 'tesco', storeProductId: 'tesco-0', name: 'Tesco Whole Milk 2 Litre', price: 2.19 }], [], now);
+    expect(milk).toEqual({ supervalu: 'not_comparable', tesco: 'not_comparable' });
+    const basket = compareBasket([{ id: 'milk', quantity: 2, offers: [{ store: 'supervalu', storeProductId: 'supervalu-0', name: SUPERVALU[0][0], price: 2.25 },
+      { store: 'tesco', storeProductId: 'tesco-0', name: 'Tesco Whole Milk 2 Litre', price: 2.19 }] }], ['supervalu', 'tesco'], [], now);
+    expect(basket.basis).toBe('incomplete');
+    expect(basket.cheapestVerified).toBeNull();
+    expect(basket.stores.every(s => s.verifiedExactTotal === null && s.differentProductLines === 1)).toBe(true);
+    // Shared weekly-shop totals (ShopBuilder, weekly shop) keep their comparison-based exclusion until PR 2b.
+    const catalogue = buildShopCatalogue(rows, now);
     const items: WeeklyItem[] = HOMEPAGE_EXAMPLE_ITEMS.map(item => ({ ...item, offers: catalogue.find(c => c.id === item.id)?.offers ?? {} }));
-    const totals = weeklyShopTotals(items, Object.fromEntries(items.map(i => [i.id, i.quantity])));
-    const chosen = totals.find(t => t.store === example.store)!;
-    expect(Math.round(chosen.subtotal! * 100)).toBe(example.subtotalCents);
-    expect(chosen.pricedCount).toBe(example.pricedCount);
+    const sv = weeklyShopTotals(items, Object.fromEntries(items.map(i => [i.id, i.quantity]))).find(t => t.store === 'supervalu')!;
+    expect(sv.excludedComparisonCount).toBe(2);
+    expect(sv.verifiedExactTotal).toBeNull();
   });
 });
 
-describe('homepage example: collapsed and expanded rendering', () => {
-  const render = (example: ReturnType<typeof buildHomepageExample>, freshness: 'fresh' | 'stale' | 'unavailable' = 'fresh', ageMs: number | null = 0) =>
-    renderToStaticMarkup(createElement(ProductProofContent, { example, freshness, ageMs }));
+describe('homepage rendering', () => {
+  const render = (e: ReturnType<typeof build>, freshness: 'fresh' | 'stale' | 'unavailable' = 'fresh', ageMs: number | null = 0) =>
+    renderToStaticMarkup(createElement(ProductProofContent, { example: e, freshness, ageMs }));
 
-  it('states coverage, the date and the subtotal scope once, covering both the visible and hidden lines', () => {
-    const html = render(buildHomepageExample(all(), now));
-    expect(html).toContain('SuperValu · 12 of 12 items priced');
-    expect(html).toContain('Prices checked 18 December');
-    expect(html).toContain('Example shop total');
-    expect(html).toContain('This total counts all 12 items in the example, including those under');
-    expect(html).toContain('See the rest of this shop (6 more items)');
-    expect((html.match(/data-line-status="included"/g) ?? []).length).toBe(12);
+  it('communicates the confirmed subtotal, coverage, approvals and the conditional total', () => {
+    const e = build(supervalu());
+    const html = render(e);
+    expect(html).toContain('Your SuperValu shop');
+    expect(html).toContain('10 of 12 products priced');
+    expect(html).toContain('2 products need your approval');
+    expect(html).toContain('SuperValu Organic Onions (1 kg) — €1.80');
+    expect(html).toContain('SuperValu Broccoli  (350 g) — €1.75');
+    expect(html).toContain('Confirmed subtotal');
+    expect(html).toContain(`€${e.subtotal!.toFixed(2)}`);
+    expect(html).toContain('€36.35 if both alternatives are accepted');
+    expect(html).toContain('conditional on your approval');
+    expect(html).toContain('This subtotal counts only the 10 confirmed products across the whole example');
+    expect(html).toContain('this is not a comparison between supermarkets');
+    expect(html).toContain('Needs your approval: Organic, not the standard product requested');
   });
 
-  it('shows every visible amount, collapsed or expanded, summing exactly to the displayed subtotal', () => {
-    const example = buildHomepageExample(all({ price: 0.29 }), now);
-    const html = render(example);
-    const lineAmounts = [...html.matchAll(/<span class="shrink-0[^"]*">€([0-9.]+)<\/span>/g)].map(m => Math.round(parseFloat(m[1]) * 100));
-    expect(lineAmounts).toHaveLength(12);
-    expect(lineAmounts.reduce((a, b) => a + b, 0)).toBe(example.subtotalCents);
-    expect(html).toContain(`€${example.subtotal!.toFixed(2)}`);
+  it('every subtotal-style amount, collapsed or expanded, sums exactly to the confirmed subtotal', () => {
+    const e = build(supervalu());
+    const html = render(e);
+    const amounts = [...html.matchAll(/data-line-amount="included"[^>]*>€([0-9.]+)</g)].map(m => Math.round(parseFloat(m[1]) * 100));
+    expect(amounts).toHaveLength(10);
+    expect(sumCents(amounts)).toBe(e.subtotalCents);
+    // pending lines show "if approved", never a bare amount
+    expect([...html.matchAll(/data-line-amount="needs_acceptance"[^>]*>([^<]+)</g)].map(m => m[1])).toEqual(['€1.80 if approved', '€1.75 if approved']);
   });
 
-  it('identifies excluded products and withholds the complete-total wording', () => {
-    const example = buildHomepageExample(all().slice(0, 9), now);
-    const html = render(example);
-    expect(html).toContain('9 of 12 items priced');
-    expect(html).toContain('3 items excluded from subtotal');
-    expect(html).toContain('This subtotal counts only the 9 eligible priced items across the whole example, including any under');
-    expect(html).toContain('The other 3 are not counted.');
-    expect(html).not.toContain('counts all 12 items');
-    expect(html).toContain('Priced items subtotal');
-    expect(html).not.toContain('Example shop total');
-    expect(html).toContain('No current price, excluded from subtotal');
-    expect((html.match(/Not in subtotal/g) ?? []).length).toBe(3);
+  it('with the shared-SKU conflict: no conditional total, cheddar explained', () => {
+    const html = render(build(supervalu(), KILMEADEN_CONFLICT));
+    expect(html).toContain('9 of 12 products priced');
+    expect(html).toContain('1 product is not included');
+    expect(html).not.toContain('if both alternatives are accepted');
+    expect(html).toContain('linked to more than one catalogue product');
   });
 
-  it('shows a freshness warning only when the snapshot is stale, and a clear unavailable state with no amounts', () => {
-    expect(render(buildHomepageExample(all(), now), 'fresh', 60_000)).not.toContain('may be out of date');
-    expect(render(buildHomepageExample(all(), now), 'stale', 45 * 60_000)).toContain('45 minutes ago and may be out of date');
-    const html = render(buildHomepageExample([], now), 'unavailable', null);
+  it('stale warning and unavailable state', () => {
+    expect(render(build(supervalu()), 'stale', 45 * 60_000)).toContain('45 minutes ago and may be out of date');
+    const html = render(buildHomepageExample([], now, new Map()), 'unavailable', null);
     expect(html).toContain('Prices unavailable');
-    expect(html).toContain('could not be loaded just now');
     expect(html).not.toMatch(/€\d+\.\d\d/);
-    expect(html).not.toContain('Checking prices');
-    expect(html).not.toContain('excluded from subtotal');
-    expect((html.match(/Price unavailable/g) ?? []).length).toBe(12);
     expect(html).toContain('Make this shop yours');
   });
 });

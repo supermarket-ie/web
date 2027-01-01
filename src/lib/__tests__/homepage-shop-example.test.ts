@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { buildHomepageExample, HOMEPAGE_EXAMPLE_ITEMS } from '../homepage-shop-example';
+import { buildHomepageExample as build, HOMEPAGE_EXAMPLE_ITEMS } from '../homepage-shop-example';
 import { examplePrefillAction } from '../homepage-example-handoff';
 import type { ProductPrice } from '../price-data';
+import { skuKey } from '../purchase-eligibility';
 
 const now = Date.parse('2026-09-27T09:00:00Z');
+// Sharing checked for every row; each SKU held only by its own record.
+const shares = (rows: ProductPrice[]) => new Map(rows.map(r => [skuKey(r.store, r.store_sku), [{ storeProductId: r.store_product_id ?? `${r.store}-${r.store_sku}`, productId: r.canonical_product_id, canonicalName: r.canonical_name }]]));
+const buildHomepageExample = (rows: ProductPrice[], at: number) => build(rows, at, shares(rows));
 const row = (index = 0, patch: Partial<ProductPrice> = {}): ProductPrice => ({
-  canonical_product_id: HOMEPAGE_EXAMPLE_ITEMS[index].id,
+  store_product_id: `${patch.store ?? 'supervalu'}-${index}`, canonical_product_id: HOMEPAGE_EXAMPLE_ITEMS[index].id,
   canonical_name: HOMEPAGE_EXAMPLE_ITEMS[index].name,
   category: 'Household', store: 'supervalu', price: 2.25, was_price: null, on_promotion: false,
   store_product_name: HOMEPAGE_EXAMPLE_ITEMS[index].name, store_sku: String(index), store_url: null,
