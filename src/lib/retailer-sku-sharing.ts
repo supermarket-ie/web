@@ -31,7 +31,7 @@ export async function getSkuSharing(offers: Array<{ store: string; sku: string }
     const list = index.get(key);
     if (!list) continue; // same SKU text at a retailer we did not ask about
     const product = Array.isArray(row.products) ? row.products[0] : row.products;
-    // A record we cannot name cannot be shown to agree with the offer: keep it, so it reads as a conflict.
+    // A record we cannot name is kept with an empty name; purchaseEligibility always treats it as a conflict.
     list.push({ storeProductId: row.id, productId: row.product_id, canonicalName: product?.canonical_name ?? '' });
   }
   return index;

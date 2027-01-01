@@ -43,9 +43,14 @@ const MATURITY: Array<[RegExp, Maturity]> = [
 ];
 // Flavour and product-variant words. A word on one side only is a material difference. Colour/form words
 // (white/wholemeal, salted/unsalted, fresh/frozen) are already contradictions in hasProductIdentityConflict.
-const VARIANTS = ['original', 'chocolate', 'strawberry', 'raspberry', 'vanilla', 'caramel', 'lemon', 'lime', 'orange', 'mint',
+// Colour words (red/white/brown/yellow onions, peppers, cheddar) are variants too: "Onions" is not "Red Onions".
+const VARIANTS = ['red', 'white', 'brown', 'yellow', 'original', 'chocolate', 'strawberry', 'raspberry', 'vanilla', 'caramel', 'lemon', 'lime', 'orange', 'mint',
   'lavender', 'unscented', 'fragrance free', 'garlic', 'chilli', 'herb', 'basil', 'smoked', 'honey', 'spreadable',
   'whitening', 'sensitive', 'protein', 'wholegrain', 'sweet', 'spicy', 'decaf', 'sugar free', 'no added sugar', 'reduced salt'];
+
+/** Words the attribute readers above already decide (so name comparison does not report them twice). */
+export const ATTRIBUTE_WORDS = new Set(['organic', 'free', 'range', 'semi', 'skimmed', 'skim', 'low', 'reduced', 'fat', 'light', 'lite', 'lighter', 'whole', 'full',
+  'extra', 'fully', 'mature', 'vintage', 'medium', 'mild', ...VARIANTS.flatMap(v => v.split(' '))]);
 
 export function readAttributes(title: string): Attributes {
   const text = clean(title);
@@ -134,4 +139,21 @@ export function productFingerprint(title: string): string {
   const pack = readPack(title);
   const attrs = readAttributes(title);
   return JSON.stringify({ t: withoutPack(title), c: pack.count, m: pack.measure, x: pack.multipack, a: attrs });
+}
+
+// Words that never decide what a product is: retailer names (own-label prefixes) and neutral descriptors.
+// Kept deliberately short: treating a real word as neutral could hide a different product, whereas treating a
+// neutral word as significant only makes a line ask for confirmation or stay unpriced.
+const NEUTRAL = new Set(['supervalu', 'tesco', 'dunnes', 'stores', 'fresh', 'irish', 'loose', 'the', 'and', 'of', 'with', 'in', 'a', 'an', 'for', 'x', 'pack', 'packs']);
+const singular = (word: string) => word.endsWith('ies') && word.length > 4 ? `${word.slice(0, -3)}y`
+  : word.endsWith('oes') && word.length > 4 ? word.slice(0, -2)
+  : word.endsWith('s') && !word.endsWith('ss') && word.length > 3 ? word.slice(0, -1) : word;
+/**
+ * The words that say what a product is: the title without pack statements, punctuation, numbers, retailer names or
+ * neutral descriptors, reduced to singular forms. "SuperValu Carrots (1 kg)" and "Carrots 1kg" both give {carrot};
+ * "Parsnips 1kg" gives {parsnip}; "Red Onions" gives {onion, red}.
+ */
+export function significantTokens(title: string): Set<string> {
+  return new Set(withoutPack(title).replace(/&/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').split(' ')
+    .filter(w => w && !/^\d/.test(w) && !NEUTRAL.has(w)).map(singular).filter(w => !NEUTRAL.has(w)));
 }

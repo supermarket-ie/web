@@ -1,6 +1,6 @@
 import { hasProductIdentityConflict } from './shopping/product-identity';
 import { SHOP_PRICE_MAX_AGE_MS } from './shop-builder-catalogue';
-import { productFingerprint, readAttributes, readBrand, readPack, withoutPack, type FatLevel, type Pack } from './purchase-attributes';
+import { ATTRIBUTE_WORDS, productFingerprint, readAttributes, readBrand, readPack, significantTokens, withoutPack, type FatLevel, type Pack } from './purchase-attributes';
 
 /**
  * SINGLE-STORE PURCHASE ELIGIBILITY.
@@ -142,8 +142,28 @@ export function matchProduct(requestName: string, title: string, constraints: Pu
   // Existing identity contradictions (produce type, species, salted/unsalted, fresh/frozen, ...), packs removed
   // because the pack rules above decide pack questions.
   if (hasProductIdentityConflict(withoutPack(requestName), withoutPack(title))) incompatible.push({ kind: 'identity', requested: requestName, offered: title });
+  else {
+    // What the product is, by name: every word the request uses to say what it is must appear in the offer. No
+    // shared word at all (carrots vs parsnips, carrots vs rice) is a different product; some missing words need the
+    // shopper's confirmation. Matching pack sizes never make different products the same.
+    const wanted = [...significantTokens(requestName)].filter(w => !ATTRIBUTE_WORDS.has(w));
+    const offered = significantTokens(title);
+    const missing = wanted.filter(w => !offered.has(w));
+    if (wanted.length && missing.length === wanted.length) incompatible.push({ kind: 'identity', requested: requestName, offered: title });
+    else if (missing.length) differences.push({ kind: 'identity', requested: missing.join(', '), offered: null });
+  }
 
   return { incompatible, differences, conversion, ownLabel: brandOffered.kind === 'own_label' };
+}
+
+/**
+ * Every word a record uses to say what its product is appears in the retailer title (see significantTokens).
+ * Retailer titles often add neutral detail ("Block", a brand strapline); extra words that change the product
+ * (variants, maturity, fat, organic) are caught by matchProduct.
+ */
+export function describedBy(recordName: string, title: string): boolean {
+  const words = significantTokens(recordName), offered = significantTokens(title);
+  return words.size > 0 && [...words].every(w => offered.has(w));
 }
 
 export type PurchaseContext = {
@@ -174,6 +194,12 @@ export function purchaseEligibility(request: PurchaseRequest, offer: PurchaseOff
   if (!ctx.sharing) return { kind: 'ambiguous', reasons: ['sku_sharing_unchecked'] };
   const others = ctx.sharing.filter(share => share.storeProductId !== offer.storeProductId);
   const conflicting = others.filter(share => {
+    // A co-holder we cannot name cannot be shown to agree with the offer: always a conflict.
+    if (!share.canonicalName.trim()) return true;
+    // A consistent duplicate is fully described by the offer's title. A record naming anything the title does not
+    // (parsnips vs carrots, basmati rice vs carrots, red onions vs onions) is a different product, even when the
+    // pack sizes match; a title adding a variant the record lacks (onions vs red onions) is caught just below.
+    if (!describedBy(share.canonicalName, offer.title)) return true;
     const m = matchProduct(share.canonicalName, offer.title);
     return m.incompatible.length > 0 || m.differences.length > 0;
   });

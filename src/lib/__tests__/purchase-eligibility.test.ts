@@ -225,3 +225,55 @@ describe('matchProduct is deterministic', () => {
     for (let i = 0; i < 5; i++) expect(matchProduct('Onions 1kg', 'SuperValu Organic Onions (1 kg)')).toEqual(one);
   });
 });
+
+describe('regression: materially different products sharing a SKU or a pack size (review of PR #476)', () => {
+  const carrots = offer('SuperValu Carrots (1 kg)', { priceCents: 59 });
+  const onions = offer('SuperValu Onions (1 kg)', { priceCents: 129 });
+  const redOnions = offer('SuperValu Red Onions (1 kg)', { priceCents: 149 });
+  const coHolder = (o: PurchaseOffer, canonicalName: string): SkuShare[] => [...own(o, 'own record'), { storeProductId: `${o.storeProductId}-dup`, productId: 'p-other', canonicalName }];
+
+  it('carrots vs parsnips: a co-holder of a different vegetable with the same pack size is a conflict', () => {
+    const d = decide(request('Carrots 1kg'), carrots, coHolder(carrots, 'Parsnips 1kg'));
+    expect(d).toEqual({ kind: 'ambiguous', reasons: ['shared_sku_conflict'], conflictingRecords: ['Parsnips 1kg'] });
+  });
+  it('carrots vs rice: a co-holder of an unrelated product with the same pack size is a conflict (own-label and branded)', () => {
+    for (const name of ['Basmati Rice 1kg', 'Tilda Basmati Rice 1kg']) expect(decide(request('Carrots 1kg'), carrots, coHolder(carrots, name)).kind).toBe('ambiguous');
+  });
+  it('red onions vs onions is a conflict in either direction', () => {
+    expect(decide(request('Onions 1kg'), onions, coHolder(onions, 'Red Onions 1kg')).kind).toBe('ambiguous');
+    expect(decide(request('Red Onions 1kg'), redOnions, coHolder(redOnions, 'Onions 1kg')).kind).toBe('ambiguous');
+  });
+  it('a consistent duplicate (same product, retailer words and pack aside) is still eligible', () => {
+    for (const name of ['Carrots 1kg', 'Carrots Loose 1kg', 'Fresh Irish Carrots 1kg']) expect(decide(request('Carrots 1kg'), carrots, coHolder(carrots, name)).kind).toBe('eligible');
+  });
+  it('an unidentified co-holder is always a conflict, even when the title carries no detectable attribute', () => {
+    const broccoli = offer('SuperValu Broccoli');
+    for (const name of ['', '   ']) expect(decide(request('Broccoli'), broccoli, coHolder(broccoli, name)).kind).toBe('ambiguous');
+  });
+  it('request vs offer: a different product is incompatible even when the pack sizes match', () => {
+    expect(decide(request('Carrots 1kg'), offer('SuperValu Parsnips (1 kg)')).kind).toBe('incompatible');
+    expect(decide(request('Carrots 1kg'), offer('SuperValu Basmati Rice (1 kg)')).kind).toBe('incompatible');
+  });
+  it('meaningful variants need the shopper\'s acceptance and are never counted silently', () => {
+    const red = decide(request('Onions 1kg'), redOnions);
+    expect(red.kind).toBe('needs_acceptance');
+    expect(red.kind === 'needs_acceptance' && red.differences.map(d => d.kind)).toContain('variant');
+    expect(decide(request('Red Onions 1kg'), onions).kind).toBe('needs_acceptance');
+    expect(decide(request('Cheddar 200g'), offer('SuperValu White Cheddar (200 g)')).kind).toBe('needs_acceptance');
+    expect(confirmedPacks(red)).toBeNull();
+    // A partly matching name (a requested word missing from the title) also asks first.
+    const partial = decide(request('Basmati Rice 1kg'), offer('SuperValu Long Grain Rice (1 kg)'));
+    expect(partial.kind).toBe('needs_acceptance');
+  });
+  it('keeps purchase eligibility separate from cross-store comparison: a shared-SKU conflict changes neither comparison nor totals elsewhere', () => {
+    const sv = { store: 'supervalu', storeProductId: carrots.storeProductId, name: carrots.title, price: 0.59 };
+    const tesco = { store: 'tesco', storeProductId: 'tesco-carrots', name: 'Tesco Carrots 1kg', price: 0.65 };
+    const before = classifyOfferGroup([sv, tesco], [], now);
+    const conflicted = decide(request('Carrots 1kg'), carrots, coHolder(carrots, 'Parsnips 1kg'));
+    const after = classifyOfferGroup([sv, tesco], [], now);
+    expect(conflicted.kind).toBe('ambiguous');
+    expect(after).toEqual(before);
+    expect(after.supervalu).not.toBe('exact_product');
+    expect(confirmedPacks(conflicted)).toBeNull();
+  });
+});
