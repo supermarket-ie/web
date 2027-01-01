@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { ArrowRight, ChevronDown, TriangleAlert } from 'lucide-react';
 import type { ExampleBasketView, ExampleLineView } from '@/lib/ui-v1/example-basket';
 import { checkedDate, formatCents } from '@/lib/ui-v1/money';
@@ -37,7 +38,7 @@ function Line({ line }: { line: ExampleLineView }) {
  * The example shop. Renders an ExampleBasketView exactly as given: the confirmed subtotal is the view's, and the
  * visible counted amounts are the view's line amounts (checked by validateBasketView before display).
  */
-export function ExampleBasket({ view, visible = 3, makeYoursHref }: { view: ExampleBasketView; visible?: number; makeYoursHref: string }) {
+export function ExampleBasket({ view, visible = 3, makeYoursHref, cta }: { view: ExampleBasketView; visible?: number; makeYoursHref?: string; cta?: ReactNode }) {
   const unavailable = view.freshness === 'unavailable' || !view.retailer;
   const pending = view.lines.filter(l => l.status === 'needs_approval');
   const rest = view.lines.slice(visible);
@@ -79,7 +80,7 @@ export function ExampleBasket({ view, visible = 3, makeYoursHref }: { view: Exam
       </details>}
     </div>
     <div className="border-t border-sm-border p-4 sm:px-5">
-      <Link href={makeYoursHref} className={buttonClass('primary', 'lg', 'w-full')}>Make this shop yours<ArrowRight aria-hidden="true" className="size-5" /></Link>
+      {cta ?? (makeYoursHref && <Link href={makeYoursHref} className={buttonClass('primary', 'lg', 'w-full')}>Make this shop yours<ArrowRight aria-hidden="true" className="size-5" /></Link>)}
       <p className="mt-2 text-center text-xs text-sm-muted">Nothing is ordered. Availability and final prices are confirmed by the retailer.</p>
       {!unavailable && !view.complete && <p className="mt-2 text-[11px] leading-4 text-sm-muted">The confirmed subtotal counts only the {view.confirmedCount} confirmed products, including any under “Show more”. Products needing approval or without a confirmed price are not counted.</p>}
     </div>

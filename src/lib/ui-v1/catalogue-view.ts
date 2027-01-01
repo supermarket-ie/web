@@ -67,11 +67,11 @@ function statusOf(product: CatalogueProduct, store: WeeklyStore): MatchStatusKin
 }
 
 /** The selected retailer's offer, or (when none is selected) the retailer with the lowest current price. */
-export function cardView(product: CatalogueProduct, opts: { retailer: WeeklyStore | null; imageMode: ImageMode; now: number }): ProductCardView {
+export function cardView(product: CatalogueProduct, opts: { retailer: WeeklyStore | null; imageMode: ImageMode; now: number; base?: string }): ProductCardView {
   const store = opts.retailer ?? WEEKLY_STORES.filter(s => product.offers[s]).sort((a, b) => product.offers[a]!.price - product.offers[b]!.price)[0] ?? 'supervalu';
   const offer = product.offers[store];
   return {
-    id: product.id, slug: product.slug, href: `${PREVIEW_BASE}/browse/${product.slug}`, name: product.name, brand: product.brand,
+    id: product.id, slug: product.slug, href: `${opts.base ?? PREVIEW_BASE}/browse/${product.slug}`, name: product.name, brand: product.brand,
     pack: packText(offer?.name ?? product.name), category: product.category, image: previewImageFor(product, opts.imageMode),
     retailer: store, retailerName: WEEKLY_STORE_NAMES[store], storeProductId: offer?.storeProductId ?? null,
     priceCents: offer ? Math.round(offer.price * 100) : null, wasCents: offer?.wasPrice ? Math.round(offer.wasPrice * 100) : null,

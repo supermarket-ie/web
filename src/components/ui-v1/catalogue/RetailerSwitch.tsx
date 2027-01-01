@@ -11,6 +11,7 @@ export function RetailerSwitch({ value, allowAny = true, fullWidth = false }: { 
   return <RetailerSelector compact fullWidth={fullWidth} value={value} options={options} label="Supermarket" onChange={id => {
     const next = new URLSearchParams(params.toString());
     if (id === 'any') next.delete('retailer'); else next.set('retailer', id);
+    next.delete('page'); // a filter change starts at the first page
     router.push(`${pathname}?${next.toString()}`, { scroll: false });
   }} />;
 }
