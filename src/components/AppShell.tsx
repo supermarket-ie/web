@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
 import { loadSession, clearSession } from '@/lib/session';
 import { AgentMark } from '@/components/homepage/AgentMark';
 import { CATALOGUE_CATEGORIES } from '@/lib/catalogue-categories';
@@ -69,6 +69,9 @@ const HIDDEN_ON = ['/blog', '/compare', '/deals', '/store', '/cost-of-weekly-sho
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  // The consumer UI v1 route group (served at existing URLs via src/proxy.ts) brings its own chrome. The pathname is
+  // the visitor's URL, so the matched route segment is what identifies it.
+  const segment = useSelectedLayoutSegment();
   const [listToken, setListToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -123,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   // The consumer UI v1 preview (404 outside preview environments) brings its own header, navigation and footer.
-  if (pathname.startsWith('/preview/ui')) return <>{children}</>;
+  if (pathname.startsWith('/preview/ui') || segment === 'v1') return <>{children}</>;
 
   return (
     <div className="flex flex-col min-h-screen">
