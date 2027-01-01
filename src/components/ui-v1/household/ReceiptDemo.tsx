@@ -91,7 +91,7 @@ export function ReceiptDemo({ index }: { index: PriceIndex }) {
           <button type="button" onClick={() => update(r.id, { removed: false })} className="inline-flex min-h-11 items-center gap-1 font-semibold text-sm-action"><Undo2 aria-hidden="true" className="size-4" />Undo</button></li>;
         return <li key={r.id} data-receipt-line={r.confirmed ? 'confirmed' : 'unclear'} className={`rounded-xl border p-3 sm:grid sm:grid-cols-[1fr_4.5rem_5.5rem_5.5rem] sm:items-start sm:gap-3 ${r.confirmed ? 'border-sm-border bg-white' : 'border-sm-warning-ink/30 bg-sm-warning-bg/60'}`}>
           <div className="flex min-w-0 items-start gap-2.5">
-            <ProductImage name={c?.name ?? r.matched} size="thumb" />
+            <ProductImage name={c?.name ?? r.matched} size="thumb" decorative />
             <div className="min-w-0"><p className="font-semibold leading-5">{c?.name ?? r.matched}</p>
               <p className="mt-0.5 font-mono text-xs text-sm-muted">Receipt: {r.text}</p>
               {!r.confirmed && <p className="mt-1 text-xs font-semibold text-sm-warning-ink">Unclear match. Is this the right product?</p>}</div>

@@ -18,7 +18,7 @@ import { useRouter } from 'next/navigation';
 export function ChangeList({ changes }: { changes: RepeatChange[] }) {
   if (!changes.length) return <p className="text-sm text-sm-muted">No changes since this list was saved.</p>;
   return <ul className="divide-y divide-sm-border text-sm">{changes.map(c => <li key={`${c.kind}-${c.key}`} className="flex items-start justify-between gap-3 py-2">
-    <span className="flex min-w-0 items-start gap-2.5"><ProductImage name={c.name} size="thumb" /><span className="min-w-0">{c.name}<span className="block text-xs text-sm-muted">{
+    <span className="flex min-w-0 items-start gap-2.5"><ProductImage name={c.name} size="thumb" decorative /><span className="min-w-0">{c.name}<span className="block text-xs text-sm-muted">{
       c.kind === 'price' ? 'Price changed' : c.kind === 'pack' ? `Pack changed: ${c.from ?? '?'} → ${c.to ?? '?'}` : c.kind === 'missing' ? 'No current price' : c.kind === 'expired' ? 'Price too old' : 'Accepted alternative: confirm again'}</span></span></span>
     {c.kind === 'price' && <span className={`inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums ${c.toCents > c.fromCents ? 'text-sm-error-ink' : 'text-sm-success-ink'}`}>
       {c.toCents > c.fromCents ? <TrendingUp aria-hidden="true" className="size-4" /> : <TrendingDown aria-hidden="true" className="size-4" />}

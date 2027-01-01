@@ -13,7 +13,7 @@ export function PreviewChrome({ children }: { children: ReactNode }) {
     <main id="main" className="pb-24 md:pb-0">{children}</main>
     <footer className="mt-12 bg-sm-forest pb-24 pt-10 text-white md:pb-10">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
-        <BrandLogo variant="reversed" height={30} />
+        <BrandLogo variant="reversed" height={32} />
         <nav aria-label="Footer" className="flex flex-wrap gap-x-4 text-sm text-white/85 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:min-w-11 [&>a]:items-center [&>a]:justify-center">
           <Link href={`${PREVIEW_BASE}/how-prices-work`} className="hover:underline">How prices are checked</Link>
           <Link href="/privacy" className="hover:underline">Privacy</Link><Link href="/terms" className="hover:underline">Terms</Link>

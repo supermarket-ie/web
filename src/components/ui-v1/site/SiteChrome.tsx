@@ -41,7 +41,7 @@ export function SiteHeader({ searchDefault = '' }: { searchDefault?: string }) {
   return <header className="sticky top-0 z-30 bg-white shadow-[0_1px_0_#E5E7EB]">
     <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2 sm:px-8 lg:gap-8 lg:px-12">
       <Link href="/" aria-label="Supermarket.ie home" className="shrink-0 rounded-md focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-sm-action">
-        <BrandLogo height={36} className="hidden sm:block" /><BrandLogo height={30} className="sm:hidden" />
+        <BrandLogo height={38} priority className="hidden sm:block" /><BrandLogo height={32} priority className="sm:hidden" />
       </Link>
       <div className="hidden flex-1 md:block md:max-w-[560px]"><ProductSearch base="" defaultValue={searchDefault} compact /></div>
       <nav aria-label="Account" className="ml-auto flex items-center gap-1">
@@ -82,7 +82,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
     <main id="main" className="pb-20 md:pb-0">{children}</main>
     <footer className="mt-12 bg-sm-forest pb-24 pt-10 text-white md:pb-10">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
-        <BrandLogo variant="reversed" height={30} />
+        <BrandLogo variant="reversed" height={32} />
         <nav aria-label="Footer" className="flex flex-wrap gap-x-4 text-sm text-white/85 [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center">
           <Link href="/compare/supermarket-prices-ireland">Compare supermarket prices</Link><Link href="/deals">Deals</Link><Link href="/blog">Blog</Link>
           <Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/contact-us">Contact</Link><Link href="/vendor">For vendors</Link>

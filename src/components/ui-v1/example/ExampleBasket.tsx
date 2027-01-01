@@ -17,7 +17,7 @@ function Line({ line }: { line: ExampleLineView }) {
     : line.status === 'needs_approval' && line.alternativeCents !== null ? `${formatCents(line.alternativeCents)}` : null;
   const status = STATUS[line.status];
   return <li data-line-status={line.status} className="flex items-start gap-3 border-b border-sm-border py-2 last:border-0">
-    <ProductImage name={line.product ?? line.requested} category={line.category} size="thumb" />
+    <ProductImage name={line.product ?? line.requested} category={line.category} size="thumb" decorative />
     <div className="min-w-0 flex-1">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-[15px] font-semibold leading-5 text-sm-ink">{line.product ?? line.requested}</p>

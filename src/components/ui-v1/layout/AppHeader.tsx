@@ -13,8 +13,8 @@ export function AppHeader({ searchDefault = '' }: { searchDefault?: string }) {
   return <header className="sticky top-0 z-30 bg-white shadow-[0_1px_0_#E5E7EB]">
     <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2 sm:px-8 lg:gap-8 lg:px-12">
       <Link href={PREVIEW_BASE} aria-label="Supermarket.ie home" className="shrink-0 rounded-md focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-sm-action">
-        <BrandLogo height={36} className="hidden sm:block" />
-        <BrandLogo height={30} className="sm:hidden" />
+        <BrandLogo height={38} priority className="hidden sm:block" />
+        <BrandLogo height={32} priority className="sm:hidden" />
       </Link>
       <div className="hidden flex-1 md:block md:max-w-[560px]"><ProductSearch defaultValue={searchDefault} compact /></div>
       <nav aria-label="Account" className="ml-auto flex items-center gap-1">

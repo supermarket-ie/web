@@ -23,7 +23,7 @@ function ReviewLine({ item, now }: { item: BasketItem; now: number }) {
   const basket = useBasket();
   const status = effectiveStatus(item, now);
   return <li data-line-status="needs_approval" className="grid grid-cols-[56px_1fr] gap-3 border-b border-sm-warning-ink/15 py-4 last:border-0 sm:grid-cols-[56px_1fr_auto] sm:items-center">
-    <ProductImage name={item.name} category={item.category} size="thumb" />
+    <ProductImage name={item.name} category={item.category} size="thumb" decorative />
     <div className="min-w-0">
       <p className="font-semibold text-sm-ink">{item.name}{item.pack ? <span className="font-normal text-sm-muted"> · {item.pack}</span> : null}</p>
       <p className="mt-0.5 text-sm font-medium text-sm-warning-ink">{status === 'revalidate' ? 'This product changed since you accepted it. Please check it again.' : item.reason ?? 'Please check this product'}</p>
@@ -42,7 +42,7 @@ function CountedLine({ item }: { item: BasketItem }) {
   const basket = useBasket();
   const { quantity: _q, ...base } = item; void _q;
   return <li data-line-status={item.status ?? 'confirmed'} className="grid grid-cols-[56px_1fr] gap-3 border-b border-sm-border py-4 last:border-0 sm:grid-cols-[56px_1fr_auto_auto] sm:items-center sm:gap-4">
-    <ProductImage name={item.name} category={item.category} size="thumb" />
+    <ProductImage name={item.name} category={item.category} size="thumb" decorative />
     <div className="min-w-0">
       <Link href={item.slug ? `${PREVIEW_BASE}/browse/${item.slug}` : '#'} className="inline-flex min-h-11 items-center font-semibold text-sm-ink hover:underline">{item.name}</Link>
       <p className="text-sm text-sm-muted">{[item.pack, `${formatCents(item.priceCents!)} each`, item.retailerName].filter(Boolean).join(' · ')}</p>
@@ -61,7 +61,7 @@ function OtherLine({ item, status }: { item: BasketItem; status: string }) {
   const basket = useBasket();
   const label = status === 'missing' ? 'No current price' : status === 'expired' ? 'Price too old to use' : status === 'skipped' ? 'Skipped' : item.reason ?? 'Not confirmed';
   return <li data-line-status={status} className="flex flex-wrap items-center gap-3 border-b border-sm-border py-3 last:border-0">
-    <ProductImage name={item.name} category={item.category} size="thumb" />
+    <ProductImage name={item.name} category={item.category} size="thumb" decorative />
     <div className="min-w-0 flex-1">
       <p className={`font-semibold ${status === 'skipped' ? 'text-sm-muted line-through' : 'text-sm-ink'}`}>{item.name}{item.pack ? <span className="font-normal text-sm-muted"> · {item.pack}</span> : null}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">

@@ -63,7 +63,7 @@ export function ShoppingMode({ now }: { now: number }) {
           <span aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-lg border-2 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sm-action ${on ? 'border-sm-forest bg-sm-forest text-white' : 'border-sm-forest bg-white'}`}>{on && <Check className="size-5" strokeWidth={3} />}</span>
           <span className="min-w-0 flex-1"><span className={`block text-[17px] font-semibold ${on ? 'text-sm-muted line-through' : 'text-sm-ink'}`}>{item.name}</span>
             <span className="block text-sm text-sm-muted">{item.quantity * (item.packs ?? 1)} × {item.pack ?? 'item'} · {formatCents(lineCents(item))}</span></span>
-          <ProductImage name={item.name} category={item.category} size="thumb" />
+          <ProductImage name={item.name} category={item.category} size="thumb" decorative />
         </label></li>; })}</ul>
     </section>)}
     {notCounted.length > 0 && <section aria-labelledby="unconfirmed" className="mt-8 rounded-sm-card border border-sm-border bg-white p-4">

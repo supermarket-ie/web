@@ -46,12 +46,15 @@ export default async function Showcase() {
     <p className="mt-2 text-sm-muted">Local only. Every component in its states. Add a product to see the selected state (quantity controls).</p>
     <Section title="Logo">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-sm-card bg-white p-6"><BrandLogo height={56} className="h-auto max-w-full" /></div>
-        <div className="rounded-sm-card bg-sm-forest p-6"><BrandLogo variant="reversed" height={56} className="h-auto max-w-full" /></div>
-        <div className="rounded-sm-card bg-white p-6"><BrandLogo variant="mono" height={56} className="h-auto max-w-full" /></div>
+        <div className="rounded-sm-card bg-white p-6"><BrandLogo height={56} /></div>
+        <div className="rounded-sm-card bg-sm-forest p-6"><BrandLogo variant="reversed" height={56} /></div>
+        <div className="rounded-sm-card bg-white p-6"><BrandLogo variant="mono" height={56} /></div>
         <div className="flex flex-wrap items-end gap-6 rounded-sm-card bg-white p-6">{[16, 24, 32, 48, 64].map(s => <div key={s} className="text-center text-xs text-sm-muted"><BrandLogo symbol height={s} /><br />{s}px</div>)}</div>
       </div>
-      <p className="mt-3 text-sm text-sm-muted">Official files (owner handoff, imported unchanged): /brand/smie-primary.svg, smie-reversed.svg, smie-mono.svg, smie-basket.svg, smie-app-dark.svg, smie-app-mint.svg.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-6">{['smie-app-dark', 'smie-app-mint'].map(f => <figure key={f} className="text-center text-xs text-sm-muted">
+        {/* eslint-disable-next-line @next/next/no-img-element -- official app icon shown unchanged */}
+        <img src={`/brand/${f}.svg`} alt="" width={96} height={96} /><figcaption className="mt-1">{f}.svg</figcaption></figure>)}</div>
+      <p className="mt-3 text-sm text-sm-muted">Official files (Creative review 02, imported unchanged): /brand/smie-primary.svg, smie-reversed.svg, smie-mono.svg, smie-basket.svg, smie-app-dark.svg, smie-app-mint.svg.</p>
     </Section>
     <Section title="Colour tokens">
       <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">{SWATCHES.map(([n, v, t]) => <li key={t} className="rounded-xl border border-sm-border bg-white p-3 text-sm">

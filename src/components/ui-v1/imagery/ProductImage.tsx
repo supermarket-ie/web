@@ -3,11 +3,12 @@ import { Package } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CategoryIllustration, ILLUSTRATION_LABELS, illustrationFor } from './CategoryIllustration';
 import { illustrationForProduct } from '@/lib/illustrations/match';
-import { OUTLINE_ICONS } from '@/lib/visual-assets';
+import { outlineIconFor } from './outline-icon';
 /**
  * The one product image component, used on every surface. In compact rows (size 'thumb': basket, lists,
- * shopping mode, receipt, dashboard) a supplied bespoke outline icon (asset family 3, OUTLINE_ICONS) is used
- * first. Otherwise, and on catalogue cards and product pages, the selection order is:
+ * shopping mode, receipt, dashboard) a supplied bespoke outline icon (asset family 3, see outline-icon.ts) is used
+ * first, drawn at 32px inside the 48px frame. With `decorative` (the product name is visible beside it) the icon has
+ * empty alt text; without it, the icon carries the product name. Otherwise, and on catalogue cards and product pages, the selection order is:
  *  1. verified        an authorised photograph tied to this SKU / GTIN / pack.
  *  2. illustration    approved representative artwork from the illustration manifest, labelled "Illustration".
  *  3. representative  a representative photograph (preview fixtures only), labelled "Representative image".
@@ -52,17 +53,19 @@ function Badge({ children, size }: { children: string; size: Size }) {
   return <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-white/90 px-1.5 py-px text-[10.5px] font-medium leading-4 text-sm-muted ring-1 ring-sm-border/80">{children}</span>;
 }
 
-export function ProductImage({ name, category, image, size = 'card', priority = false }:
-  { name: string; category?: string | null; image?: ProductImageSource; size?: Size; priority?: boolean }) {
+export function ProductImage({ name, category, image, size = 'card', priority = false, decorative = false }:
+  { name: string; category?: string | null; image?: ProductImageSource; size?: Size; priority?: boolean; decorative?: boolean }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
   const [outlineFailed, setOutlineFailed] = useState(false);
   const frame = `relative flex items-center justify-center overflow-hidden bg-white ${FRAME[size]}`;
   const art = artFailed ? null : illustrationForProduct(name, category);
-  const outline = size === 'thumb' && !outlineFailed && art ? OUTLINE_ICONS[art.id] : undefined;
+  const outline = size === 'thumb' && !outlineFailed ? outlineIconFor(name, category) : null;
   if (outline) {
-    return <div className={frame} data-image-level="outline" data-illustration={art!.id}>
-      <Img src={outline.src} alt={`${art!.alt} (representative illustration for ${name})`} size={size} priority={priority} onFail={() => setOutlineFailed(true)} />
+    return <div className={frame} data-image-level="outline" data-illustration={outline.id}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- first-party 48x48 vector icon shown at 32px */}
+      <img src={outline.src} alt={decorative ? '' : `${outline.label} icon for ${name}`} width={32} height={32} loading={priority ? 'eager' : 'lazy'}
+        decoding="async" onError={() => setOutlineFailed(true)} className="size-8" />
     </div>;
   }
   const verified = image?.kind === 'verified' && !photoFailed ? image : null;
