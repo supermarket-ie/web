@@ -1,3 +1,4 @@
+import { fallbackStarters } from '@/lib/market-starter-options';
 // Server-rendered visual shell shown until the live agent hydrates.
 export function PlannerSSRShell() {
   return (
@@ -36,6 +37,28 @@ export function PlannerSSRShell() {
         </div>
       </div>
       <p className="mt-5 text-center text-[10px] leading-4 text-[#9aa19c]">Your agent can prepare drafts and remember preferences after sign-in. It will never place an order or spend money without approval.</p>
+    </div>
+  );
+}
+/**
+ * Server-rendered stand-in for the compact guest entry on the v1 homepage (same structure and size as the live
+ * compact agent, so nothing shifts when it takes over). The chips are the same three fallback starters.
+ */
+export function PlannerCompactSSRShell() {
+  return (
+    <div data-agent-compact-ssr className="w-full">
+      <h2 className="sr-only">Supermarket.ie household shopping agent for Ireland</h2>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start">
+        <div aria-hidden="true" className="min-h-14 w-full min-w-0 flex-1 rounded-2xl border border-[#d5ddd7] bg-white px-4 py-4 text-base leading-6 text-[#6e776f] shadow-[0_8px_28px_rgba(26,54,39,0.07)]">
+          Milk, eggs, dinner for four…
+        </div>
+        <span aria-hidden="true" className="inline-flex h-14 shrink-0 items-center justify-center gap-2 rounded-sm-button bg-sm-forest px-6 text-base font-semibold text-white sm:min-w-[9.75rem]">Build my list →</span>
+      </div>
+      <ul aria-hidden="true" className="mt-3 flex flex-wrap gap-2">
+        {fallbackStarters().slice(0, 3).map(starter => (
+          <li key={starter.id} className="inline-flex min-h-11 max-w-full items-center rounded-full border border-[#d5ddd7] bg-white px-4 text-sm font-semibold text-[#1d3a28]"><span className="truncate">{starter.label}</span></li>
+        ))}
+      </ul>
     </div>
   );
 }

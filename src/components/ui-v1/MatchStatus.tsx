@@ -3,7 +3,8 @@ import { BadgeCheck, CircleAlert, CircleHelp, CircleSlash, Clock3, Link2Off, Sca
 /**
  * Display of a status decided elsewhere (purchase eligibility or cross-retailer comparison). Every status has
  * words and an icon, never colour alone. Purchase statuses and comparison statuses are deliberately different
- * labels: being in a one-store basket is not a verified price match.
+ * labels: being in a one-store basket is not a verified price match. Unresolved or excluded lines use neutral
+ * styling; red is reserved for genuine errors.
  */
 export type MatchStatusKind =
   | 'verified_exact' | 'similar' | 'unverified' | 'single_retailer'
@@ -17,10 +18,10 @@ const MAP: Record<MatchStatusKind, { label: string; cls: string; Icon: typeof Ba
   own_brand: { label: 'Own brand', cls: 'bg-sm-mint text-sm-forest', Icon: Tag },
   needs_approval: { label: 'Needs your approval', cls: 'bg-sm-warning-bg text-sm-warning-ink', Icon: CircleAlert },
   accepted: { label: 'Accepted alternative', cls: 'bg-sm-mint text-sm-forest', Icon: BadgeCheck },
-  ambiguous: { label: 'Cannot confirm yet', cls: 'bg-sm-error-bg text-sm-error-ink', Icon: Link2Off },
+  ambiguous: { label: 'Not confirmed yet', cls: 'bg-white text-sm-muted ring-1 ring-sm-border', Icon: Link2Off },
   missing: { label: 'No current price', cls: 'bg-white text-sm-muted ring-1 ring-sm-border', Icon: CircleSlash },
   expired: { label: 'Price too old', cls: 'bg-sm-warning-bg text-sm-warning-ink', Icon: Clock3 },
-  incompatible: { label: 'Not the requested product', cls: 'bg-sm-error-bg text-sm-error-ink', Icon: CircleSlash },
+  incompatible: { label: 'Not included', cls: 'bg-white text-sm-muted ring-1 ring-sm-border', Icon: CircleSlash },
 };
 
 export function MatchStatus({ kind, label }: { kind: MatchStatusKind; label?: string }) {

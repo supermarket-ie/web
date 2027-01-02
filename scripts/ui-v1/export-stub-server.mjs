@@ -12,6 +12,14 @@ const baseRows = lp.flatMap(l => { const s = spById.get(l.store_product_id); con
   return [{ store_product_id: s.id, canonical_product_id: p.id, canonical_name: p.canonical_name, category: p.category, store: l.store, price: Number(l.price), was_price: null, on_promotion: false,
     store_product_name: s.store_product_name ?? p.canonical_name, store_sku: s.store_sku, store_url: s.store_url ?? null, observed_at: l.observed_at, source: l.source ?? 'export', relationship_type: 'exact', freshness_state: 'fresh' }]; })
   .sort((a, b) => a.canonical_product_id.localeCompare(b.canonical_product_id) || a.store.localeCompare(b.store) || a.store_product_id.localeCompare(b.store_product_id));
+// STUB_SCENARIO=live-28dec layers the 28 Dec 2026 live-shaped SuperValu data used for PR #476 onto the export: the
+// carrots and toilet tissue prices of that day, and a second catalogue record ("Kilmeaden Mature ...") holding the
+// SuperValu Kilmeaden Fully Mature cheddar SKU. Test data only; the homepage computes its figures from it.
+const SCENARIO = process.env.STUB_SCENARIO ?? 'export';
+const LIVE_28DEC_PRICES = { 'b31f7611-3d30-4945-ae00-c3ba4011b2e5': 0.49, 'de5f4721-eefe-4c5c-bcc6-20ea63f22972': 3.95 };
+if (SCENARIO === 'live-28dec') for (const r of baseRows) if (r.store === 'supervalu' && LIVE_28DEC_PRICES[r.canonical_product_id] !== undefined) r.price = LIVE_28DEC_PRICES[r.canonical_product_id];
+const SHARED_SKU_HOLDER = { id: 'scenario-kilmeaden-mature', product_id: 'scenario-kilmeaden-mature-product', store: 'supervalu', store_sku: '1004237001',
+  store_product_name: 'Kilmeaden Mature White Block Cheddar Cheese 200g', store_url: null, products: { canonical_name: 'Kilmeaden Mature White Block Cheddar Cheese 200g' } };
 let mode = 'ok'; const stats = { products: 0, latest_prices: 0, store_products: 0, other: 0 };
 const inList = v => new Set((v?.match(/^in\.\((.*)\)$/)?.[1] ?? '').split(',').map(s => s.replace(/"/g, '')).filter(Boolean));
 http.createServer((req, res) => {
@@ -30,7 +38,9 @@ http.createServer((req, res) => {
   if (url.pathname === '/rest/v1/store_products') { stats.store_products++;
     let rows = sp; const sku = url.searchParams.get('store_sku'); if (sku) { const set = inList(sku); rows = rows.filter(r => set.has(r.store_sku)); }
     const pid = url.searchParams.get('product_id'); if (pid) rows = rows.filter(r => `eq.${r.product_id}` === pid);
-    return send(200, rows.slice(0, 1000).map(r => ({ ...r, products: { canonical_name: pById.get(r.product_id)?.canonical_name ?? null } }))); }
+    const out = rows.slice(0, 1000).map(r => ({ ...r, products: { canonical_name: pById.get(r.product_id)?.canonical_name ?? null } }));
+    if (SCENARIO === 'live-28dec' && sku && inList(sku).has(SHARED_SKU_HOLDER.store_sku)) out.push(SHARED_SKU_HOLDER);
+    return send(200, out); }
   stats.other++;
   return send(200, url.pathname.startsWith('/rest/') ? [] : {});
 }).listen(Number(process.env.STUB_PORT ?? 54322), () => console.log("full stub on " + (process.env.STUB_PORT ?? 54322), products.length, 'products', baseRows.length, 'price rows'));

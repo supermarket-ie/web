@@ -5,6 +5,7 @@ import { useEveAgent, type EveMessage } from 'eve/react';
 import { useLightweightAgent } from '@/lib/agent/use-lightweight-agent';
 import { buildMessageContinuation } from '@/lib/agent/continuation';
 import {
+  ArrowRight,
   ArrowUp,
   Bell,
   ClipboardList,
@@ -16,6 +17,7 @@ import {
   Sparkles,
   Utensils,
 } from 'lucide-react';
+import { buttonClass } from '@/components/ui-v1/Button';
 import { loadSession } from '@/lib/session';
 import { getAnalyticsSessionId, trackEvent, trackEventOnce } from '@/lib/analytics';
 import {
@@ -347,6 +349,49 @@ function AgentComposer({ input, setInput, send, busy, gated, placeholder, promin
   );
 }
 
+/**
+ * Compact entry for the v1 homepage hero: one line until focused or filled, then it grows (up to six lines), with a
+ * prominent "Build my list" button. Same textarea label, send path and Enter behaviour as AgentComposer.
+ */
+function CompactComposer({ input, setInput, send, busy, gated, placeholder }: ComposerProps) {
+  const [focused, setFocused] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const lines = input.split('\n').length;
+  const rows = focused || input ? Math.min(6, Math.max(3, lines)) : 1;
+  return (
+    <form
+      // An empty press moves the customer into the field instead of sending nothing.
+      onSubmit={event => { event.preventDefault(); if (!input.trim()) { field.current?.focus(); return; } void send(input, 'typed'); }}
+      className="flex flex-col gap-2.5 sm:flex-row sm:items-start"
+    >
+      <textarea
+        ref={field}
+        aria-label="Tell your agent what to change"
+        value={input}
+        onChange={event => setInput(event.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            void send(input, 'typed');
+          }
+        }}
+        rows={rows}
+        disabled={busy || gated}
+        placeholder={gated ? 'Sign in to keep working with your agent…' : placeholder}
+        className="min-h-14 w-full min-w-0 flex-1 resize-none rounded-2xl border border-[#d5ddd7] bg-white px-4 py-4 text-base leading-6 text-on-background shadow-[0_8px_28px_rgba(26,54,39,0.07)] outline-none transition-[height,box-shadow] placeholder:text-[#6e776f] focus:border-sm-action focus:shadow-[0_10px_34px_rgba(26,54,39,0.12)] disabled:opacity-60 motion-reduce:transition-none"
+      />
+      <button
+        type="submit"
+        disabled={busy || gated}
+        className={buttonClass('primary', 'lg', 'h-14 shrink-0 sm:min-w-[9.75rem]')}
+      >
+        Build my list<ArrowRight aria-hidden="true" className="size-5" />
+      </button>
+    </form>
+  );
+}
 /** The message shape the view and all shop/journey helpers consume (shared by
  * both runtimes — the UIMessage `parts` shape is identical to Eve's). */
 type AgentViewMessage = Pick<EveMessage, 'id' | 'role' | 'parts'>;
@@ -378,6 +423,7 @@ type ShoppingAgentContainerProps = {
   initialConversationId?: string | null;
   onNewChat?: () => void;
   guestReceipt: boolean;
+  compact?: boolean;
 };
 
 /** Shared onError → user-facing message mapping for both runtimes. */
@@ -568,6 +614,7 @@ function ShoppingAgentView({
   onJourneyStateChange,
   onNewChat,
   guestReceipt,
+  compact = false,
   runtime,
   error,
   setError,
@@ -871,6 +918,54 @@ function ShoppingAgentView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, isGuest, messages.length]);
 
+  if (isEmpty && compact && isGuest) {
+    return (
+      <div data-agent-compact className="w-full">
+        {exampleNotice}
+        <CompactComposer
+          input={input}
+          setInput={setInput}
+          send={send}
+          busy={busy}
+          gated={showGuestGate}
+          placeholder="Milk, eggs, dinner for four…"
+        />
+        {liveSuggestions.length > 0 ? (
+          <div className="mt-2 overflow-hidden rounded-2xl border border-[#e3e8e4] bg-white py-1 shadow-[0_18px_45px_rgba(25,57,38,0.1)]">
+            {liveSuggestions.map(suggestion => (
+              <button
+                key={suggestion.prompt}
+                type="button"
+                onClick={() => void send(suggestion.prompt, 'predictive')}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-[#435047] transition-colors hover:bg-[#f3f7f4] hover:text-[#142019]"
+              >
+                <Search aria-hidden="true" className="size-4 shrink-0 text-[#7c8980]" />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-[#26342b]">{suggestion.label}</span>
+                  <span className="mt-0.5 block truncate text-[11px] text-[#6e7d73]">{suggestion.detail}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <ul aria-label="Ways to start" className="mt-3 flex flex-wrap gap-2">
+            {starters.slice(0, 3).map(starter => {
+              const Icon = starter.icon;
+              return (
+                <li key={starter.tracking?.starter_id ?? starter.prompt} className="max-w-full">
+                  <button data-starter-id={starter.tracking?.starter_id} type="button" title={starter.label}
+                    onClick={() => void send(starter.prompt, 'starter', starter.tracking)}
+                    className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-[#d5ddd7] bg-white px-4 text-sm font-semibold text-[#1d3a28] transition-colors hover:border-sm-action hover:bg-[#f5f8f5] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sm-action">
+                    <Icon aria-hidden="true" className="size-4 shrink-0 text-[#176b3a]" /><span className="truncate">{starter.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    );
+  }
   if (isEmpty) {
     return (
       <div className={`flex flex-col bg-transparent px-5 py-6 sm:px-8 sm:py-8 ${primaryHeading ? 'min-h-[590px]' : 'min-h-[440px]'}`}>
@@ -1084,9 +1179,12 @@ export function HomePlanner({
   primaryHeading = false,
   signedInEmptyState,
   guestReceipt = false,
+  compact = false,
 }: {
   onJourneyStateChange?: (state: HomePlannerJourneyState) => void;
   guestReceipt?: boolean;
+  /** v1 homepage: a compact first presentation for guests (headline, entry, button, chips). Conversation unchanged. */
+  compact?: boolean;
   primaryHeading?: boolean;
   signedInEmptyState?: { eyebrow: string; title: string; description: string };
 } = {}) {
@@ -1155,6 +1253,7 @@ export function HomePlanner({
       storageKey={loaded.storageKey}
       isGuest={isGuest}
       guestReceipt={guestReceipt}
+      compact={compact}
       primaryHeading={primaryHeading}
       signedInEmptyState={signedInEmptyState}
       onJourneyStateChange={onJourneyStateChange}

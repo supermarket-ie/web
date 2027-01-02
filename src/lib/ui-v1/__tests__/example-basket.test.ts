@@ -6,14 +6,18 @@ const now = Date.parse('2026-12-29T12:00:00Z');
 const shown = (v: ReturnType<typeof fixtureA>) => v.lines.filter(l => l.lineCents !== null).reduce((s, l) => s + l.lineCents!, 0);
 
 describe('example basket fixtures (controlled data, never production presentation values)', () => {
-  it('A: the original PR #475 case, computed by the authoritative builder: 7 lines, €24.71, 5 excluded with no amounts', () => {
+  it('A: the 18 Dec data through the merged #475 + #476 builder reconciles, with nothing unresolved', () => {
+    // Under #475 alone this data gave 7 confirmed / 5 excluded (€24.71). Purchase eligibility (#476) confirms the
+    // own-label lines, so it now matches fixture C, which has no shared-SKU conflict. Figures are compared, not fixed.
     const v = fixtureA(now);
     expect(validateBasketView(v)).toEqual([]);
-    expect([v.requestedCount, v.confirmedCount, v.unresolvedCount, v.subtotalCents]).toEqual([12, 7, 5, 2471]);
-    expect(v.lines.filter(l => l.status === 'incompatible').every(l => l.lineCents === null && l.alternativeCents === null)).toBe(true);
+    expect(v.confirmedCount + v.approvalCount + v.unresolvedCount).toBe(v.requestedCount);
+    expect(v.lines.filter(l => l.status !== 'included' && l.status !== 'accepted').every(l => l.lineCents === null)).toBe(true);
     expect(shown(v)).toBe(v.subtotalCents);
+    const c = fixtureC(now);
+    expect([v.confirmedCount, v.approvalCount, v.unresolvedCount, v.subtotalCents, v.conditionalTotalCents])
+      .toEqual([c.confirmedCount, c.approvalCount, c.unresolvedCount, c.subtotalCents, c.conditionalTotalCents]);
     expect(v.complete).toBe(false);
-    expect(v.conditionalTotalCents).toBeNull();
   });
   it('B: shared-SKU conflict: 9 confirmed, €29.05, onions and broccoli need approval, no conditional total', () => {
     const v = fixtureB(now);

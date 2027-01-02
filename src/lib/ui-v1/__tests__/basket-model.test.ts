@@ -12,7 +12,8 @@ const T = (items: BasketItem[]) => retailerTotals(items, 'supervalu', now);
 
 describe('basket model: totals in integer cents', () => {
   it('fixtures A-D seed the basket with exactly the reconciled figures', () => {
-    expect(T(viewToItems(fixtureA(now)))).toMatchObject({ requested: 12, confirmed: 7, subtotalCents: 2471, conditionalTotalCents: null, complete: false });
+    // A is the 18 Dec data through the merged #476 builder: it has no shared-SKU conflict, so it matches C.
+    expect({ ...T(viewToItems(fixtureA(now))), oldestCheck: null }).toEqual({ ...T(viewToItems(fixtureC(now))), oldestCheck: null });
     expect(T(viewToItems(fixtureB(now)))).toMatchObject({ confirmed: 9, approvals: 2, unconfirmed: 1, subtotalCents: 2905, conditionalTotalCents: null });
     expect(T(viewToItems(fixtureC(now)))).toMatchObject({ confirmed: 10, approvals: 2, subtotalCents: 3280, conditionalTotalCents: 3635 });
     expect(T(viewToItems(fixtureD(now)))).toMatchObject({ confirmed: 12, subtotalCents: 3635, complete: true });
