@@ -1,4 +1,6 @@
 import { getLatestPricesForProducts, type ProductPrice } from './price-data';
+import { getSkuSharing } from './retailer-sku-sharing';
+import type { SkuSharingIndex } from './purchase-eligibility';
 import { buildHomepageExample, HOMEPAGE_EXAMPLE_ITEMS, validateHomepageExample, type HomepageShopExample } from './homepage-shop-example';
 
 /**
@@ -41,9 +43,11 @@ export type HomepageExampleView = {
   ageMs: number | null;
 };
 
+export type HomepageExampleInputs = { prices: ProductPrice[]; sharing: SkuSharingIndex };
 type Snapshot = { readonly example: HomepageShopExample; readonly generatedAt: number };
 type Deps = {
-  fetchPrices: (signal: AbortSignal) => Promise<ProductPrice[]>;
+  /** Trusted prices for the example products plus the SKU-sharing facts for those offers, read together. */
+  fetchInputs: (signal: AbortSignal) => Promise<HomepageExampleInputs>;
   now: () => number;
   random: () => number;
   policy: HomepageExamplePolicy;
@@ -51,7 +55,12 @@ type Deps = {
 
 export function createHomepageExampleStore(overrides: Partial<Deps> = {}) {
   const deps: Deps = {
-    fetchPrices: signal => getLatestPricesForProducts(HOMEPAGE_EXAMPLE_ITEMS.map(item => item.id), { signal }),
+    fetchInputs: async signal => {
+      const prices = await getLatestPricesForProducts(HOMEPAGE_EXAMPLE_ITEMS.map(item => item.id), { signal });
+      // Fails closed: if the sharing read fails, the refresh fails and the previous snapshot is kept.
+      const sharing = await getSkuSharing(prices.map(row => ({ store: row.store, sku: row.store_sku })), { signal });
+      return { prices, sharing };
+    },
     now: Date.now, random: Math.random, policy: HOMEPAGE_EXAMPLE_POLICY, ...overrides,
   };
   const { policy } = deps;
@@ -90,14 +99,14 @@ export function createHomepageExampleStore(overrides: Partial<Deps> = {}) {
     const work = (async () => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const rows = await Promise.race([
-          deps.fetchPrices(controller.signal),
+        const inputs = await Promise.race([
+          deps.fetchInputs(controller.signal),
           new Promise<never>((_, reject) => {
             timer = setTimeout(() => { aborted += 1; controller.abort(); reject(new Error('refresh timed out')); }, policy.refreshTimeoutMs);
           }),
         ]);
         const builtAt = deps.now();
-        const candidate = buildHomepageExample(rows, builtAt);
+        const candidate = buildHomepageExample(inputs.prices, builtAt, inputs.sharing);
         const problems = validateHomepageExample(candidate, builtAt);
         if (problems.length) throw new Error(`candidate rejected: ${problems.join('; ')}`);
         // Only a refresh that began after the one behind the current snapshot may replace it.
@@ -139,7 +148,7 @@ export function createHomepageExampleStore(overrides: Partial<Deps> = {}) {
   // Read through a function: `snapshot` is reassigned by the refresh closure while get() awaits.
   const current = (): Snapshot | null => snapshot;
   const unavailable = (): HomepageExampleView => ({
-    example: buildHomepageExample([], deps.now()), freshness: 'unavailable', generatedAt: null, ageMs: null,
+    example: buildHomepageExample([], deps.now(), new Map()), freshness: 'unavailable', generatedAt: null, ageMs: null,
   });
 
   async function get(): Promise<HomepageExampleView> {

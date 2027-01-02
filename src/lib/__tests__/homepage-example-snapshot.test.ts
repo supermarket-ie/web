@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // price-data imports the server-only Supabase client; these tests inject their own price reader.
 vi.mock('server-only', () => ({}));
 vi.mock('../price-data', () => ({ getLatestPricesForProducts: vi.fn() }));
+vi.mock('../retailer-sku-sharing', () => ({ getSkuSharing: vi.fn() }));
 import { createHomepageExampleStore, HOMEPAGE_EXAMPLE_POLICY, type HomepageExamplePolicy } from '../homepage-example-snapshot';
 import { HOMEPAGE_EXAMPLE_ITEMS, validateHomepageExample } from '../homepage-shop-example';
 import type { ProductPrice } from '../price-data';
+import { skuKey } from '../purchase-eligibility';
 
 const T0 = Date.parse('2026-12-18T12:00:00Z');
 const MIN = 60_000;
@@ -15,8 +17,11 @@ const prices = (price: number, observedAt = '2026-12-18T10:00:00Z'): ProductPric
   price, was_price: null, on_promotion: false, store_product_name: item.name, store_sku: String(i), store_url: null,
   observed_at: observedAt, source: 'direct', relationship_type: 'exact', freshness_state: 'fresh',
 }));
+// Every fetched offer's SKU is checked and held by its own record only (no sharing).
+const unshared = (rows: ProductPrice[]) => new Map(rows.map(r => [skuKey(r.store, r.store_sku), [{ storeProductId: r.store_product_id!, productId: r.canonical_product_id, canonicalName: r.canonical_name }]]));
 const make = (fetchPrices: (signal: AbortSignal) => Promise<ProductPrice[]>, policy: Partial<HomepageExamplePolicy> = {}) =>
-  createHomepageExampleStore({ fetchPrices, now: () => clock, random: () => 0.5, policy: { ...HOMEPAGE_EXAMPLE_POLICY, ...policy } });
+  createHomepageExampleStore({ fetchInputs: async signal => { const prices = await fetchPrices(signal); return { prices, sharing: unshared(prices) }; },
+    now: () => clock, random: () => 0.5, policy: { ...HOMEPAGE_EXAMPLE_POLICY, ...policy } });
 const settled = (store: ReturnType<typeof make>) => vi.waitFor(() => expect(store.stats().inflight).toBe(false));
 
 beforeEach(() => { clock = T0; vi.spyOn(console, 'warn').mockImplementation(() => {}); });
@@ -259,5 +264,81 @@ describe('homepage example snapshot store', () => {
   it('holds no user-specific data', async () => {
     const view = await make(async () => prices(1)).get();
     expect(JSON.stringify(view)).not.toMatch(/@|session|token|household_id|user/i);
+  });
+});
+
+// The default fetchInputs (real prices read, then the real SKU-sharing read) with the two readers mocked, so the
+// production failure paths are exercised rather than an injected fetchInputs.
+import { getLatestPricesForProducts } from '../price-data';
+import { getSkuSharing } from '../retailer-sku-sharing';
+describe('homepage example snapshot: real fetchInputs failure paths', () => {
+  const realStore = (policy: Partial<HomepageExamplePolicy> = {}) => createHomepageExampleStore({ now: () => clock, random: () => 0.5, policy: { ...HOMEPAGE_EXAMPLE_POLICY, ...policy } });
+  const pricesMock = vi.mocked(getLatestPricesForProducts), sharingMock = vi.mocked(getSkuSharing);
+  beforeEach(() => { pricesMock.mockReset(); sharingMock.mockReset(); });
+
+  it('cold start: a failed sharing read shows the unavailable state, never unconfirmed prices', async () => {
+    pricesMock.mockResolvedValue(prices(1));
+    sharingMock.mockRejectedValue(new Error('store_products sharing query failed: timeout'));
+    const store = realStore();
+    const view = await store.get();
+    expect(view.freshness).toBe('unavailable');
+    expect(view.example.pricedCount).toBe(0);
+    expect(view.example.subtotalCents ?? 0).toBe(0);
+    expect(pricesMock).toHaveBeenCalledWith(HOMEPAGE_EXAMPLE_ITEMS.map(i => i.id), expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(sharingMock).toHaveBeenCalledWith(prices(1).map(r => ({ store: r.store, sku: r.store_sku })), expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    await settled(store);
+    expect(store.stats().failures).toBe(1);
+  });
+
+  it('cold start: a failed price read shows the unavailable state and does not attempt the sharing read', async () => {
+    pricesMock.mockRejectedValue(new Error('latest_prices query failed'));
+    const store = realStore();
+    expect((await store.get()).freshness).toBe('unavailable');
+    await settled(store);
+    expect(sharingMock).not.toHaveBeenCalled();
+  });
+
+  it('warm: a failed sharing read on refresh keeps the valid snapshot, then recovers after the backoff', async () => {
+    pricesMock.mockResolvedValue(prices(1));
+    sharingMock.mockImplementation(async offers => unshared(prices(1).filter(r => offers.some(o => o.sku === r.store_sku))));
+    const store = realStore();
+    const v1 = await store.get();
+    expect(v1.example.pricedCount).toBe(12);
+    sharingMock.mockRejectedValue(new Error('store_products sharing read was truncated'));
+    clock += 11 * MIN;
+    expect((await store.get()).example).toBe(v1.example);
+    await settled(store);
+    expect(store.stats().failures).toBe(1);
+    expect((await store.get()).example).toBe(v1.example);
+    // recovery: the next allowed refresh succeeds and replaces the snapshot
+    pricesMock.mockResolvedValue(prices(2));
+    sharingMock.mockImplementation(async () => unshared(prices(2)));
+    clock += HOMEPAGE_EXAMPLE_POLICY.retryMaxMs + MIN;
+    await store.get();
+    await settled(store);
+    const v2 = (await store.get()).example;
+    expect(v2).not.toBe(v1.example);
+    expect(v2.pricedCount).toBe(12);
+  });
+
+  it('a degraded sharing read (SKUs left unchecked) can never show more priced items than the snapshot on display', async () => {
+    pricesMock.mockResolvedValue(prices(1));
+    sharingMock.mockImplementation(async () => unshared(prices(1)));
+    const store = realStore();
+    const v1 = await store.get();
+    // The read "succeeds" but covers no SKUs: every line is sku_sharing_unchecked, so nothing can be priced.
+    sharingMock.mockResolvedValue(new Map());
+    clock += 11 * MIN;
+    await store.get(); await settled(store);
+    const shown = (await store.get()).example;
+    expect(shown.pricedCount).toBeLessThanOrEqual(v1.example.pricedCount);
+    expect(shown).toBe(v1.example); // the much-less-complete candidate is held for confirmation, not published
+  });
+
+  it('cold start with a degraded sharing read prices nothing rather than guessing', async () => {
+    pricesMock.mockResolvedValue(prices(1));
+    sharingMock.mockResolvedValue(new Map());
+    const view = await realStore().get();
+    expect(view.example.pricedCount).toBe(0);
   });
 });

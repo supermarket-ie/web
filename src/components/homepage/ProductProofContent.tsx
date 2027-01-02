@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Carrot, Check, ChevronDown, Layers, Milk, Package, ShoppingBasket, Smile, Sparkles, Wheat } from 'lucide-react';
 import type { HomepageShopExample } from '@/lib/homepage-shop-example';
 import type { HomepageExampleFreshness } from '@/lib/homepage-example-snapshot';
-import { BASIS_LABELS, lineExclusionLabel, summariseExample } from '@/lib/homepage-example-summary';
+import { lineNote, summariseExample } from '@/lib/homepage-example-summary';
 import { EXAMPLE_PREFILL_EVENT, HOMEPAGE_EXAMPLE_ID } from '@/lib/homepage-example-handoff';
 import { trackEvent, trackEventOnce } from '@/lib/analytics';
 
@@ -44,16 +44,19 @@ export function ProductProofContent({ example, freshness = 'fresh', ageMs = null
 
   function renderLine(line: HomepageShopExample['lines'][number], index: number) {
     const Icon = index < 6 ? LINE_ICONS[index] : Package;
-    const excludedLabel = summary.unavailable ? null : lineExclusionLabel(line);
+    const note = summary.unavailable ? null : lineNote(line);
+    const amount = line.lineTotal !== null ? money(line.lineTotal)
+      : summary.unavailable ? 'Price unavailable'
+        : line.status === 'needs_acceptance' && line.alternativeCents !== null ? `${money(line.alternativeCents / 100)} if approved` : 'Not in subtotal';
     return <li key={line.id} data-line-status={line.status} className="flex items-start gap-3 border-b border-[#e4e9df] py-3.5 last:border-0 sm:gap-4">
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#dde6d8] bg-[#edf2e7] text-[#52684e]"><Icon className="size-5" strokeWidth={1.5} /></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <p className="min-w-0 text-[13px] font-semibold leading-5 sm:text-sm">{line.offer?.name ?? line.name}</p>
-          <span className={`shrink-0 pt-0.5 text-xs tabular-nums sm:text-sm ${line.lineTotal === null ? 'font-semibold text-[#647168]' : 'font-bold'}`}>{line.lineTotal === null ? (summary.unavailable ? 'Price unavailable' : 'Not in subtotal') : money(line.lineTotal)}</span>
+          <span data-line-amount={line.status} className={`shrink-0 pt-0.5 text-xs tabular-nums sm:text-sm ${line.lineTotal === null ? 'font-semibold text-[#647168]' : 'font-bold'}`}>{amount}</span>
         </div>
-        {line.status === 'included' && line.offer && <p className="mt-0.5 text-xs leading-5 text-[#647168]">{line.quantity} × {money(line.offer.price)}{line.basis && line.basis !== 'verified_exact' ? ` · ${BASIS_LABELS[line.basis]}` : ''}</p>}
-        {excludedLabel && <p className="mt-0.5 text-xs leading-5 text-[#8a4b12]">{line.quantity} × {line.name}. {excludedLabel}.</p>}
+        {line.status === 'included' && line.offer && <p className="mt-0.5 text-xs leading-5 text-[#647168]">{line.quantity * (line.packs ?? 1)} × {money(line.offer.price)}{line.ownLabel ? ' · Own brand' : ''}</p>}
+        {note && <p className={`mt-0.5 text-xs leading-5 ${line.status === 'needs_acceptance' ? 'text-[#6b4a00]' : 'text-[#8a4b12]'}`}>{line.quantity * (line.packs ?? 1)} × {line.offer?.name ?? line.name}{line.offer && line.offer.name !== line.name ? ` for “${line.name}”` : ''}. {note}.</p>}
         {line.offer && <p className="text-[10px] leading-4 text-[#6b776e]">Checked <time dateTime={line.offer.observedAt}>{checkDate(line.offer.observedAt)}</time></p>}
       </div>
     </li>;
@@ -75,9 +78,14 @@ export function ProductProofContent({ example, freshness = 'fresh', ageMs = null
               <span className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#52684e]"><ShoppingBasket aria-hidden="true" className="size-4" />The starting basket</span>
               <span className="rounded-full bg-[#e6eedf] px-2.5 py-1 text-[10px] font-semibold text-[#426039]">{summary.pill}</span>
             </div>
-            <h3 className="text-xl font-bold tracking-[-0.025em]">The household essentials shop</h3>
+            <h3 className="text-xl font-bold tracking-[-0.025em]">{summary.heading ?? 'The household essentials shop'}</h3>
             <p className="mt-2 text-xs leading-5 text-[#647168]">2 adults · 1 child · €100 example budget</p>
-            {summary.coverage && <p className="mt-3 text-sm font-bold leading-5 text-[#2f4a2a]" data-testid="example-coverage">{summary.retailer} · {summary.coverage}{summary.exclusion ? <span className="block text-xs font-semibold text-[#8a4b12]">{summary.exclusion}</span> : null}</p>}
+            {summary.coverage && <div className="mt-3 text-sm leading-5" data-testid="example-coverage">
+              <p className="font-bold text-[#2f4a2a]">{summary.coverage}</p>
+              {summary.approvals && <p className="mt-1 text-xs font-semibold text-[#6b4a00]">{summary.approvals}</p>}
+              {summary.pendingItems.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-[#6b4a00]">{summary.pendingItems.map(item => <li key={item.id}>{item.name} — {item.amount}</li>)}</ul>}
+              {summary.notIncluded && <p className="mt-1 text-xs font-semibold text-[#8a4b12]">{summary.notIncluded}</p>}
+            </div>}
             {summary.warning && <p role="status" className="mt-3 rounded-lg bg-[#fff4d6] px-3 py-2 text-xs font-semibold leading-5 text-[#6b4a00]">{summary.warning}</p>}
           </div>
           <div className="px-5 sm:px-7">
@@ -92,9 +100,10 @@ export function ProductProofContent({ example, freshness = 'fresh', ageMs = null
               <p className="pb-1 text-xs font-bold text-[#42563c]">{summary.totalLabel}</p>
               <p className="text-4xl font-extrabold leading-none tracking-[-0.05em] tabular-nums" data-testid="example-subtotal">{example.subtotal === null ? '—' : money(example.subtotal)}</p>
             </div>
+            {summary.conditional && <p className="mt-2 text-xs font-semibold text-[#42563c]" data-testid="example-conditional">{summary.conditional} <span className="font-normal text-[#596d53]">(conditional on your approval)</span></p>}
             {summary.scope && <p className="mt-3 text-[11px] font-semibold leading-5 text-[#42563c]">{summary.scope}</p>}
             <p className="mt-1 text-[11px] leading-5 text-[#596d53]">{summary.note}</p>
-            {summary.verification && <p className="mt-1 text-[10px] leading-4 text-[#647168]">{summary.verification}</p>}
+            {summary.disclosure && <p className="mt-1 text-[10px] leading-4 text-[#647168]">{summary.disclosure}</p>}
             {summary.checked && <p className="mt-1 text-[10px] leading-4 text-[#647168]">{summary.checked}. May change at the retailer; delivery is not included.</p>}
           </div>
         </div>
